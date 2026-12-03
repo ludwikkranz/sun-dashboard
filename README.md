@@ -12,6 +12,9 @@ A static web page that runs 24/7 on a screen in the kitchen. It shows live beach
 
 ## Run it
 
+**On a phone or tablet without hosting:** use the single-file build, `dist/maroubra.html` (Version C with everything inlined). Download it and open it from your Files app or downloads. Rebuild it after changes with `node tools/build-standalone.js`. Opening plain `c.html` from a Files app won't work, because Android can't load the `css/` and `js/` files next to it.
+
+
 ```bash
 python3 -m http.server 8000     # then open http://localhost:8000/
 ```

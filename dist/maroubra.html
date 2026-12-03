@@ -1,0 +1,1345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="refresh" content="90000"><!-- last-resort reload after 25 h if JS has died entirely -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Maroubra · Ambient</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Sun Dashboard: shared tokens and components.
+   Day = light, high contrast (a bright kitchen washes out dark screens).
+   Night = near-black, dimmed text, dimmed cams (less glow, less burn-in). */
+:root {
+  color-scheme: light;
+  --bg: #eef2f5;
+  --surface: #ffffff;
+  --surface-2: #f4f7f9;
+  --line: #d9e0e6;
+  --text: #0e1a24;
+  --text-2: #4b5b68;
+  --text-3: #74838f;
+  --accent: #1b64be;       /* single data hue: wind bars, tide line */
+  --accent-soft: rgba(27, 100, 190, 0.14);
+  --strong: #c2410c;       /* strong wind >= 30 km/h */
+  --ok: #0a7d32;
+  --warn: #b25e00;
+  --bad: #c62828;
+  --cam-dim: 1;
+  --radius: 14px;
+  --gap: 0.6rem;
+  --shift-x: 0px; --shift-y: 0px;
+  /* UV: WHO/ARPANSA category colours (domain convention, always shown with a text label) */
+  --uv-low: #3ea72d; --uv-mod: #f2c500; --uv-high: #f18b00; --uv-vhigh: #e53210; --uv-ext: #8e3fb5;
+  font-size: min(1.45vw, 2.45vh);
+}
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0b0d0f;
+  --surface-2: #111417;
+  --line: #1d2227;
+  --text: #a9b1b8;
+  --text-2: #6c757d;
+  --text-3: #4c545b;
+  --accent: #2f6fb3;
+  --accent-soft: rgba(47, 111, 179, 0.16);
+  --strong: #b0532a;
+  --ok: #3f8f55;
+  --warn: #b07a2a;
+  --bad: #b04545;
+  --cam-dim: 0.55;
+  --uv-low: #2f6e27; --uv-mod: #8a7410; --uv-high: #8f5a14; --uv-vhigh: #8a3020; --uv-ext: #5b3a78;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+body {
+  color: var(--text);
+  font-family: "Inter", "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  transform: translate(var(--shift-x), var(--shift-y));
+  transition: background-color 2s, color 2s;
+  -webkit-font-smoothing: antialiased;
+  cursor: none;
+  user-select: none;
+}
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 0.8rem 1rem;
+  position: relative;
+  overflow: hidden;
+  min-width: 0; min-height: 0;
+}
+:root[data-theme="night"] .card { border: 1px solid var(--line); }
+.label {
+  font-size: 0.95rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2);
+  display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;
+}
+.sub { color: var(--text-2); font-size: 1rem; }
+.muted { color: var(--text-3); }
+.big { font-size: 4.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.mid { font-size: 2.4rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; }
+.unit { font-size: 0.45em; font-weight: 600; color: var(--text-2); margin-left: 0.08em; letter-spacing: 0; }
+.ico { width: 1.2em; height: 1.2em; flex: none; vertical-align: -0.2em; }
+.ico.arrow { width: 1em; height: 1em; }
+
+/* "updated 3 min ago" line */
+.age { font-size: 0.8rem; color: var(--text-3); white-space: nowrap; }
+.age::before { content: "⟳ "; }
+
+/* Staleness: values fade, a badge says so. Never silently show old numbers as current. */
+[data-stale-of] { transition: opacity 1s; }
+[data-stale-of].stale .val, [data-stale-of].stale .chart { opacity: 0.5; }
+[data-stale-of].very-stale .val, [data-stale-of].very-stale .chart { opacity: 0.25; }
+[data-stale-of].stale::after, [data-stale-of].very-stale::after, [data-stale-of].no-data::after {
+  position: absolute; top: 0.6rem; right: 0.7rem; z-index: 5;
+  font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; padding: 0.15rem 0.45rem; border-radius: 6px; color: #fff;
+}
+[data-stale-of].stale::after { content: "STALE"; background: var(--warn); }
+[data-stale-of].very-stale::after { content: "OLD DATA"; background: var(--bad); }
+[data-stale-of].no-data::after { content: "WAITING FOR DATA"; background: var(--text-3); }
+[data-stale-of].no-data.optional { display: none; }
+
+/* Wind relation chip */
+.chip { display: inline-block; font-size: 0.85rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 99px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.chip.offshore { background: rgba(10, 125, 50, 0.14); color: var(--ok); }
+.chip.onshore { background: rgba(178, 94, 0, 0.14); color: var(--warn); }
+
+/* UV */
+.uv-low { fill: var(--uv-low); --c: var(--uv-low); }
+.uv-mod { fill: var(--uv-mod); --c: var(--uv-mod); }
+.uv-high { fill: var(--uv-high); --c: var(--uv-high); }
+.uv-vhigh { fill: var(--uv-vhigh); --c: var(--uv-vhigh); }
+.uv-ext { fill: var(--uv-ext); --c: var(--uv-ext); }
+.uv-badge { display: inline-flex; align-items: center; gap: 0.35em; }
+.uv-badge::before { content: ""; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--c, var(--text-3)); }
+.uv-chart rect.past { opacity: 0.35; }
+
+/* Charts */
+.chart { width: 100%; height: 100%; display: block; overflow: visible; }
+.chart text { font-family: inherit; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { fill: var(--text-3); font-size: 13px; }
+.chart .unit { fill: var(--text-3); font-size: 12px; }
+.chart .bar { fill: var(--accent); }
+.chart .bar.strong { fill: var(--strong); }
+.chart .gust { stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; }
+.chart .dir { fill: var(--text-2); }
+.chart .now { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.tide-line { fill: none; stroke: var(--accent); stroke-width: 3; }
+.tide-area { fill: var(--accent-soft); }
+.tide-pt { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+.tide-lbl { fill: var(--text); font-size: 15px; font-weight: 650; }
+
+/* Cams: two stacked images that cross-fade */
+.cam { background: #000; padding: 0; }
+.cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; filter: brightness(var(--cam-dim)); }
+.cam img.on { opacity: 1; }
+.cam .cam-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem;
+  padding: 2.2rem 0.9rem 0.6rem; background: linear-gradient(transparent, rgba(0,0,0,0.72)); color: #fff;
+}
+.cam .cam-name { font-size: 1.35rem; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+.cam-status { font-size: 0.9rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 6px; background: rgba(0,0,0,0.45); white-space: nowrap; }
+.cam-status.ok::before { content: "● "; color: #4ade80; }
+.cam-status.warn { background: #b25e00; }
+.cam-status.bad { background: #c62828; }
+.cam.cam-down img.on { opacity: 0.35; filter: grayscale(1) brightness(var(--cam-dim)); }
+
+/* Radar */
+.radar { padding: 0; }
+.radar .map { position: absolute; inset: 0; background: var(--surface-2); }
+.radar .overlay { position: absolute; left: 0.7rem; top: 0.6rem; z-index: 500; display: flex; gap: 0.5rem; align-items: center; }
+.radar .frame-time { font-size: 1rem; font-weight: 700; background: var(--surface); color: var(--text); padding: 0.2rem 0.55rem; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+.radar .frame-time:not(.latest) { color: var(--text-2); }
+.radar .age { background: var(--surface); padding: 0.2rem 0.5rem; border-radius: 8px; }
+.leaflet-container { background: var(--surface-2) !important; font: inherit !important; }
+.leaflet-control-attribution { font-size: 9px !important; opacity: 0.7; }
+:root[data-theme="night"] .leaflet-tile-pane { filter: brightness(0.7); }
+.radar-missing { display: grid; place-items: center; height: 100%; color: var(--text-3); }
+
+/* Debug / health panel (?debug) */
+#health { position: fixed; right: 0.5rem; bottom: 0.5rem; z-index: 9999; background: rgba(0,0,0,0.8); color: #ddd; font: 11px/1.35 ui-monospace, monospace; padding: 0.5rem 0.7rem; border-radius: 8px; max-width: 46ch; white-space: pre-wrap; }
+:root[data-theme="night"] .cam .cam-name { color: #b9c0c6; text-shadow: none; }
+</style>
+<style>
+  /* Picture-frame layout: Maroubra North + South fill the screen, readings sit on a dark gradient.
+     ?view=split  both cams side by side (default)
+     ?view=swipe  one cam at a time; swipe / tap the dots / arrow keys to switch */
+  body { background: #000; cursor: default; }
+  .stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+  .stage img { -webkit-user-drag: none; pointer-events: none; }
+  .track { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: #000; }
+  .panel { border-radius: 0; height: 100%; }
+  .stage[data-view="swipe"] .track { width: 200%; right: auto; gap: 0; transition: transform 0.55s cubic-bezier(.2,.8,.2,1); }
+  .stage[data-view="swipe"] .track.dragging { transition: none; }
+  /* In split view each half is narrower than the 16:9 image: keep the middle of the beach (where the surf is) */
+  .stage[data-view="split"] #camN img { object-position: 62% 50%; }
+  .stage[data-view="split"] #camS img { object-position: 40% 50%; }
+
+  /* Cam name + live status, sitting just above the readings, one per panel */
+  .panel .cam-bar { top: auto; bottom: 12.2rem; left: 0; right: auto; padding: 0 1.6rem; background: none; justify-content: flex-start; gap: 0.7rem; align-items: center; }
+  .panel .cam-name { font-size: 1.35rem; }
+  .stage[data-view="split"] #camS .cam-bar { padding-left: 1.2rem; }
+
+  .dots { position: fixed; left: 50%; transform: translateX(-50%); bottom: 11.4rem; z-index: 6; display: none; gap: 0.7rem; }
+  .stage[data-view="swipe"] ~ .dots { display: flex; }
+  .dots button { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,0.4); cursor: pointer; }
+  .dots button.on { background: #fff; }
+  .dots button::after { content: ""; position: absolute; inset: -1rem; } /* bigger hit target */
+  .dots button { position: relative; }
+
+  .shade { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(transparent, rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.85)); pointer-events: none; }
+  .shade.top { top: 0; bottom: auto; height: 38%; background: linear-gradient(rgba(0,0,0,0.45), transparent); }
+  :root[data-theme="night"] .shade { height: 100%; background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.6) 45%, rgba(0,0,0,0.92)); }
+
+  .clockbox { position: fixed; left: 1.6rem; top: 2.4rem; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.55); pointer-events: none; }
+  .clockbox .clock { font-size: 7rem; font-weight: 700; letter-spacing: -0.045em; line-height: 0.9; }
+  .clockbox .date { font-size: 1.5rem; margin-top: 0.3rem; }
+  :root[data-theme="night"] .clockbox { color: #b9c0c6; }
+
+  .hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 1rem 1.6rem 1.1rem; color: #fff; pointer-events: none; }
+  :root[data-theme="night"] .hud { color: #b9c0c6; }
+  .hud .label { color: rgba(255,255,255,0.75); }
+  :root[data-theme="night"] .hud .label { color: #7b848c; }
+  .readings { display: grid; grid-template-columns: 1fr 1.35fr 1fr 1fr; gap: 0.4rem 1.4rem; }
+  .rd { position: relative; border-left: 3px solid rgba(255,255,255,0.35); padding-left: 0.8rem; min-width: 0; }
+  .rd .v { font-size: 3.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin: 0.25rem 0 0.2rem; white-space: nowrap; display: flex; align-items: center; gap: 0.45rem; }
+  .rd .v .unit { color: inherit; opacity: 0.7; }
+  .rd .s { font-size: 1.1rem; opacity: 0.88; line-height: 1.3; white-space: nowrap; }
+  .rd.uv { border-left-color: var(--c, rgba(255,255,255,0.35)); }
+  .rd[data-stale-of]::after { top: -1.6rem; right: auto; left: 0.8rem; white-space: nowrap; }
+  /* Wind: big arrow pointing the way the wind blows, plus the compass point it comes from */
+  .wind-arrow { width: 3.4rem; height: 3.4rem; flex: none; display: grid; place-items: center; border: 2px solid rgba(255,255,255,0.5); border-radius: 50%; }
+  .wind-arrow .ico { width: 2.3rem; height: 2.3rem; }
+  .wind-from { font-size: 0.5em; font-weight: 700; opacity: 0.9; margin-left: 0.15rem; }
+  .chip.dark { background: rgba(255,255,255,0.16); color: inherit; }
+  .chip.dark.offshore { background: rgba(74, 222, 128, 0.28); }
+  .chip.dark.onshore { background: rgba(251, 146, 60, 0.32); }
+  .from-s { display: none; }
+  .rd .label { overflow: hidden; text-overflow: ellipsis; }
+  .ages { margin-top: 0.6rem; font-size: 0.8rem; opacity: 0.6; }
+
+  .radar.inset { position: fixed; top: 0.9rem; right: 0.9rem; width: 24vw; height: 28vh; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
+  .radar.inset .frame-time { font-size: 0.85rem; }
+  .radar.inset .leaflet-control-attribution { display: none; }
+  .radar.inset .attr { position: absolute; right: 0.4rem; bottom: 0.25rem; z-index: 500; font-size: 8px; color: var(--text-3); }
+
+  /* ---------- Portrait (phone/tablet held upright): no overlays, everything stacks at natural shape ---------- */
+  @media (orientation: portrait) {
+    :root { font-size: min(3.7vw, 2.1vh); }
+    body { display: flex; flex-direction: column; height: 100%; }
+    .clockbox { position: static; order: 1; padding: 0.9rem 1.1rem 0.6rem; text-shadow: none; display: flex; align-items: baseline; gap: 0.9rem; flex-wrap: wrap; }
+    .clockbox .clock { font-size: 3.6rem; }
+    .clockbox .date { font-size: 1.15rem; margin: 0; opacity: 0.85; }
+    .stage { position: relative; inset: auto; order: 2; flex: none; height: calc(200vw * 9 / 16 + 3px); }
+    .stage[data-view="swipe"] { height: calc(100vw * 9 / 16); }
+    .track { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    .stage[data-view="swipe"] .track { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+    .stage[data-view="split"] #camN img, .stage[data-view="split"] #camS img { object-position: 50% 50%; }
+    .panel .cam-bar { bottom: 0.5rem; padding: 0 0.8rem; }
+    .stage[data-view="split"] #camS .cam-bar { padding-left: 0.8rem; }
+    .panel .cam-name { font-size: 1.1rem; }
+    .shade.top { display: none; }
+    .shade, :root[data-theme="night"] .shade { height: 40%; background: linear-gradient(transparent, rgba(0,0,0,0.6)); }
+    .dots { position: static; order: 3; transform: none; justify-content: center; padding-top: 0.6rem; }
+    .hud { position: static; order: 4; padding: 0.9rem 1.1rem 0.4rem; }
+    .readings { grid-template-columns: 1fr 1fr; gap: 1.1rem 1rem; }
+    .rd .v { font-size: 2.9rem; }
+    .wind-arrow { width: 2.6rem; height: 2.6rem; }
+    .wind-arrow .ico { width: 1.7rem; height: 1.7rem; }
+    .rd .s { font-size: 1rem; }
+    .rd .label { font-size: 0.8rem; letter-spacing: 0.03em; }
+    .rd .label .chip { font-size: 0.75rem; padding: 0.1rem 0.4rem; }
+    .wind-from { display: none; }
+    .from-s { display: inline; margin-right: 0.4em; }
+    .from-s::after { content: ' ·'; font-weight: 400; }
+    .radar.inset { position: relative; order: 5; top: auto; right: auto; width: auto; height: auto; flex: 1; min-height: 6rem; margin: 0.4rem 1.1rem calc(0.9rem + env(safe-area-inset-bottom, 0px)); }
+    .radar.inset .leaflet-control-attribution { display: block; }
+    .radar.inset .attr { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage" data-view="split">
+  <div class="track" id="track">
+    <section class="card cam panel" id="camN">
+      <img class="cam-a" alt=""><img class="cam-b" alt="">
+      <div class="shade top"></div><div class="shade"></div>
+      <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status></span></div>
+    </section>
+    <section class="card cam panel" id="camS">
+      <img class="cam-a" alt=""><img class="cam-b" alt="">
+      <div class="shade top"></div><div class="shade"></div>
+      <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status></span></div>
+    </section>
+  </div>
+</div>
+<div class="dots" id="dots"><button aria-label="Maroubra North"></button><button aria-label="Maroubra South"></button></div>
+
+<div class="clockbox"><div class="clock" data-f="clock">--:--</div><div class="date" data-f="date"></div></div>
+
+<section class="card radar inset" data-stale-of="radar">
+  <div class="map" id="map"></div>
+  <div class="overlay"><span class="frame-time" id="frameTime">Radar</span></div>
+  <div class="attr">© Esri · RainViewer</div>
+</section>
+
+<div class="hud">
+  <div class="readings">
+    <div class="rd" data-stale-of="weather">
+      <div class="label">Beach · <span data-f="cond"></span></div>
+      <div class="v val"><span data-f="temp">–</span><span class="unit">°</span></div>
+      <div class="s val">Max <b data-f="todayMax">–</b>° · inland <b data-f="inlandTemp">–</b>°</div>
+    </div>
+    <div class="rd" data-stale-of="weather">
+      <div class="label">Wind <span class="chip dark" data-c="windRel" data-f="windRel"></span></div>
+      <div class="v val"><span class="wind-arrow" data-h="windArrow"></span><span data-f="windKn">–</span><span class="unit">kn</span><span class="wind-from" data-f="windDir"></span></div>
+      <div class="s val"><b class="from-s" data-f="windDir"></b>Gusts <b data-f="gustKn">–</b> kn</div>
+    </div>
+    <div class="rd uv" data-c="uvCat" data-stale-of="weather">
+      <div class="label">UV</div>
+      <div class="v val"><span data-f="uv">–</span><span class="unit" style="font-size:.4em" data-f="uvCat"></span></div>
+      <div class="s val">Max <b data-f="uvMax">–</b> · <span data-f="uvWindowShort"></span></div>
+    </div>
+    <div class="rd" data-stale-of="marine">
+      <div class="label">Sea</div>
+      <div class="v val"><span data-f="sst">–</span><span class="unit">°</span></div>
+      <div class="s val">Swell <b data-f="swellH">–</b> m · <b data-f="swellP">–</b> s</div>
+    </div>
+  </div>
+  <div class="ages">Weather <span data-age-of="weather"></span> · Sea <span data-age-of="marine"></span> · Radar <span data-age-of="radar"></span></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/*
+ * Sun Dashboard core: config, data sources, scheduler, staleness, health and self-healing.
+ * No build step, no framework. Every page loads this file and then its own layout script.
+ *
+ * Contract with the layouts:
+ *   SD.on(key, fn)               called with the parsed data whenever a source updates (and once from cache)
+ *   [data-age-of="key"]          element text is set to "2 min ago" on every tick
+ *   [data-stale-of="key"]        element gets class "stale" / "very-stale" as data ages
+ */
+(function () {
+  'use strict';
+  const SD = (window.SD = {});
+  const params = new URLSearchParams(location.search);
+  const num = (k, d) => (params.has(k) && !isNaN(+params.get(k)) ? +params.get(k) : d);
+
+  // ---------------------------------------------------------------- config
+  SD.config = {
+    // Maroubra. Open-Meteo snaps to its grid; "nearest" picks the cell ~1.5 km offshore,
+    // which matched observed wind best in testing. A second inland cell gives the hot/cold
+    // reality a few km back from the water.
+    beach: { lat: num('lat', -33.95), lon: num('lon', 151.257) },
+    inland: { lat: -33.92, lon: 151.2 },
+    tz: 'Australia/Sydney',
+    // Direction the beach faces (degrees). Maroubra faces roughly ESE.
+    // Offshore wind blows FROM the opposite direction (land -> sea).
+    beachFacing: num('facing', 105),
+    cams: (params.get('cams') || 'maroubra_north,maroubra_south,coogee_beach,malabar_beach,clovelly_east').split(','),
+    camRefreshMs: num('camRefresh', 30) * 1000,
+    camFrozenAfterMs: 6 * 60 * 1000, // council snapshots update ~every 60 s
+    beachwatchUrl: params.get('beachwatch') || 'https://api.beachwatch.nsw.gov.au/public/sites/geojson',
+    beachwatchSite: 'Maroubra Beach',
+    theme: params.get('theme') || 'auto', // auto | day | night
+    nightlyReload: params.get('reload') || '03:30',
+    debug: params.has('debug'),
+  };
+
+  SD.CAMS = {
+    maroubra_north: 'Maroubra North', maroubra_south: 'Maroubra South',
+    coogee_beach: 'Coogee', coogee_beach_east: 'Coogee East',
+    clovelly_east: 'Clovelly East', clovelly_west: 'Clovelly West',
+    malabar_beach: 'Malabar', little_bay: 'Little Bay', yarrabay_beach: 'Yarra Bay',
+    Gordons_Bay: "Gordons Bay", Mahon_Pool: 'Mahon Pool',
+  };
+  SD.camUrl = (id) => `https://randwickcc-thumb.secdn.net/randwickcc-channel/play/${id}/thumbnail.jpg`;
+
+  // ---------------------------------------------------------------- tiny event bus + store
+  const listeners = {};
+  SD.on = (key, fn) => {
+    (listeners[key] = listeners[key] || []).push(fn);
+    const s = SD.state[key];
+    if (s) safe(() => fn(s.data, s));
+  };
+  SD.emit = (key) => {
+    const s = SD.state[key];
+    (listeners[key] || []).forEach((fn) => safe(() => fn(s.data, s)));
+  };
+  SD.state = {}; // key -> { data, t (ms fetched), fromCache }
+
+  const LS = 'sd:v1:';
+  function persist(key, entry) {
+    try { localStorage.setItem(LS + key, JSON.stringify({ data: entry.data, t: entry.t })); } catch (e) { /* quota/private mode */ }
+  }
+  function restore(key) {
+    try {
+      const raw = localStorage.getItem(LS + key);
+      if (!raw) return null;
+      const v = JSON.parse(raw);
+      return v && v.t ? { data: v.data, t: v.t, fromCache: true } : null;
+    } catch (e) { return null; }
+  }
+
+  function safe(fn) {
+    try { return fn(); } catch (e) { SD.health.error(e); }
+  }
+
+  // ---------------------------------------------------------------- health / logging
+  SD.health = {
+    errors: [],
+    error(e, where) {
+      const msg = (where ? where + ': ' : '') + (e && e.message ? e.message : String(e));
+      this.errors.push({ t: Date.now(), msg });
+      if (this.errors.length > 100) this.errors.shift();
+      if (SD.config.debug) console.warn('[SD]', msg);
+    },
+    recentErrorCount(ms) { const since = Date.now() - ms; return this.errors.filter((x) => x.t > since).length; },
+  };
+  window.addEventListener('error', (e) => SD.health.error(e.error || e.message, 'window'));
+  window.addEventListener('unhandledrejection', (e) => SD.health.error(e.reason, 'promise'));
+
+  // ---------------------------------------------------------------- fetch helpers
+  SD.fetchWithTimeout = async function (url, opts = {}, timeoutMs = 20000) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, Object.assign({ cache: 'no-store', signal: ctl.signal }, opts));
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${new URL(url).host}`);
+      return res;
+    } finally { clearTimeout(timer); }
+  };
+  SD.fetchJSON = async (url, t) => (await SD.fetchWithTimeout(url, {}, t)).json();
+
+  // ---------------------------------------------------------------- sources
+  const OM = 'https://api.open-meteo.com/v1/forecast';
+  const OMM = 'https://marine-api.open-meteo.com/v1/marine';
+  const q = (o) => Object.entries(o).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+
+  SD.sources = {
+    weather: {
+      label: 'Weather', interval: 10 * 60e3, staleAfter: 35 * 60e3, veryStaleAfter: 3 * 3600e3,
+      async fetch() {
+        const c = SD.config;
+        const url = OM + '?' + q({
+          latitude: c.beach.lat, longitude: c.beach.lon, cell_selection: 'nearest', timezone: c.tz, timeformat: 'unixtime',
+          wind_speed_unit: 'kmh', past_days: 1, forecast_days: 3,
+          current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,cloud_cover',
+          hourly: 'temperature_2m,weather_code,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,is_day',
+          daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant',
+        });
+        return parseWeather(await SD.fetchJSON(url));
+      },
+    },
+    inland: {
+      label: 'Inland temp', interval: 15 * 60e3, staleAfter: 45 * 60e3, veryStaleAfter: 3 * 3600e3,
+      async fetch() {
+        const c = SD.config;
+        const url = OM + '?' + q({ latitude: c.inland.lat, longitude: c.inland.lon, cell_selection: 'land', timezone: c.tz, timeformat: 'unixtime', current: 'temperature_2m,apparent_temperature', daily: 'temperature_2m_max', forecast_days: 1 });
+        const d = await SD.fetchJSON(url);
+        return { temp: d.current.temperature_2m, feels: d.current.apparent_temperature, max: d.daily.temperature_2m_max[0], modelTime: d.current.time * 1000 };
+      },
+    },
+    marine: {
+      label: 'Marine', interval: 30 * 60e3, staleAfter: 90 * 60e3, veryStaleAfter: 6 * 3600e3,
+      async fetch() {
+        const c = SD.config;
+        const url = OMM + '?' + q({
+          latitude: c.beach.lat, longitude: c.beach.lon + 0.015, cell_selection: 'sea', timezone: c.tz, timeformat: 'unixtime',
+          past_days: 1, forecast_days: 3,
+          current: 'wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature,sea_level_height_msl',
+          hourly: 'wave_height,swell_wave_height,swell_wave_period,swell_wave_direction,sea_level_height_msl,sea_surface_temperature',
+        });
+        return parseMarine(await SD.fetchJSON(url));
+      },
+    },
+    radar: {
+      label: 'Radar', interval: 5 * 60e3, staleAfter: 30 * 60e3, veryStaleAfter: 2 * 3600e3,
+      // Radar freshness is about the newest frame, not about when we asked.
+      dataTime: (d) => d.frames.length ? d.frames[d.frames.length - 1].time * 1000 : 0,
+      async fetch() {
+        const d = await SD.fetchJSON('https://api.rainviewer.com/public/weather-maps.json');
+        return { host: d.host, frames: (d.radar && d.radar.past || []).slice(-6) };
+      },
+    },
+    beachwatch: {
+      label: 'Water quality', interval: 60 * 60e3, staleAfter: 26 * 3600e3, veryStaleAfter: 72 * 3600e3, optional: true,
+      async fetch() {
+        const d = await SD.fetchJSON(SD.config.beachwatchUrl, 30000);
+        const f = d.features.find((x) => x.properties.siteName === SD.config.beachwatchSite);
+        if (!f) throw new Error('site not found');
+        return f.properties;
+      },
+    },
+  };
+
+  // ---------------------------------------------------------------- parsing
+  function zipHourly(h) {
+    return h.time.map((t, i) => {
+      const o = { t: t * 1000 };
+      for (const k in h) if (k !== 'time') o[k] = h[k][i];
+      return o;
+    });
+  }
+  function parseWeather(d) {
+    const cur = d.current;
+    const daily = d.daily.time.map((t, i) => ({
+      t: t * 1000,
+      code: d.daily.weather_code[i], max: d.daily.temperature_2m_max[i], min: d.daily.temperature_2m_min[i],
+      sunrise: d.daily.sunrise[i] * 1000, sunset: d.daily.sunset[i] * 1000, uvMax: d.daily.uv_index_max[i],
+      rain: d.daily.precipitation_sum[i], rainProb: d.daily.precipitation_probability_max[i],
+      windMax: d.daily.wind_speed_10m_max[i], gustMax: d.daily.wind_gusts_10m_max[i], windDir: d.daily.wind_direction_10m_dominant[i],
+    }));
+    return {
+      modelTime: cur.time * 1000,
+      cellLat: d.latitude, cellLon: d.longitude,
+      current: {
+        temp: cur.temperature_2m, feels: cur.apparent_temperature, rh: cur.relative_humidity_2m, code: cur.weather_code,
+        isDay: cur.is_day, precip: cur.precipitation, wind: cur.wind_speed_10m, windDir: cur.wind_direction_10m,
+        gust: cur.wind_gusts_10m, uv: cur.uv_index, cloud: cur.cloud_cover,
+      },
+      hourly: zipHourly(d.hourly),
+      daily,
+    };
+  }
+  function parseMarine(d) {
+    const cur = d.current;
+    const hourly = zipHourly(d.hourly);
+    return {
+      modelTime: cur.time * 1000,
+      current: {
+        waveH: cur.wave_height, waveP: cur.wave_period, waveDir: cur.wave_direction,
+        swellH: cur.swell_wave_height, swellP: cur.swell_wave_period, swellDir: cur.swell_wave_direction,
+        sst: cur.sea_surface_temperature, seaLevel: cur.sea_level_height_msl,
+      },
+      hourly,
+      tides: findTides(hourly),
+    };
+  }
+  // High/low tide from the hourly sea-level series: local extrema refined with a parabola.
+  function findTides(hourly) {
+    const out = [];
+    for (let i = 1; i < hourly.length - 1; i++) {
+      const a = hourly[i - 1].sea_level_height_msl, b = hourly[i].sea_level_height_msl, c = hourly[i + 1].sea_level_height_msl;
+      if (a == null || b == null || c == null) continue;
+      const isHigh = b > a && b >= c, isLow = b < a && b <= c;
+      if (!isHigh && !isLow) continue;
+      const denom = a - 2 * b + c;
+      const off = denom === 0 ? 0 : (0.5 * (a - c)) / denom; // in hours, -0.5..0.5
+      const h = b - 0.25 * (a - c) * off;
+      out.push({ t: hourly[i].t + off * 3600e3, h, type: isHigh ? 'high' : 'low' });
+    }
+    return out;
+  }
+  SD._test = { findTides, parseWeather, parseMarine };
+
+  // ---------------------------------------------------------------- scheduler with backoff
+  const timers = {};
+  const fails = {};
+  async function runSource(key) {
+    const src = SD.sources[key];
+    clearTimeout(timers[key]);
+    if (src.running) return;
+    src.running = true;
+    try {
+      const data = await src.fetch();
+      const entry = { data, t: Date.now(), fromCache: false };
+      SD.state[key] = entry;
+      fails[key] = 0;
+      src.lastError = null;
+      persist(key, entry);
+      SD.emit(key);
+      SD.updateAges();
+      timers[key] = setTimeout(() => runSource(key), src.interval);
+    } catch (e) {
+      fails[key] = (fails[key] || 0) + 1;
+      src.lastError = e.message || String(e);
+      SD.health.error(e, key);
+      // 15 s, 30 s, 60 s ... capped at the normal interval (or 10 min for slow sources), with jitter.
+      const cap = Math.min(src.interval, 10 * 60e3);
+      const delay = Math.min(cap, 15e3 * 2 ** (fails[key] - 1)) * (0.8 + Math.random() * 0.4);
+      timers[key] = setTimeout(() => runSource(key), delay);
+      SD.updateAges();
+    } finally {
+      src.running = false;
+    }
+  }
+  SD.refresh = (key) => (key ? runSource(key) : Object.keys(SD.sources).forEach(runSource));
+  SD.failures = (key) => fails[key] || 0;
+
+  SD.start = function (keys) {
+    keys = keys || Object.keys(SD.sources);
+    keys.forEach((k) => {
+      const cached = restore(k);
+      if (cached) { SD.state[k] = cached; SD.emit(k); }
+    });
+    keys.forEach((k, i) => setTimeout(() => runSource(k), i * 400)); // stagger
+    SD.updateAges();
+  };
+
+  // Back online / screen shown again: refresh anything older than its interval right away.
+  function refreshOverdue() {
+    Object.keys(SD.sources).forEach((k) => {
+      const s = SD.state[k];
+      if (!s || Date.now() - s.t > SD.sources[k].interval || fails[k]) runSource(k);
+    });
+  }
+  window.addEventListener('online', () => { SD.health.error('network back online', 'net'); refreshOverdue(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOverdue(); });
+
+  // ---------------------------------------------------------------- ages & staleness
+  SD.ageOf = (key) => {
+    const s = SD.state[key];
+    if (!s) return Infinity;
+    const src = SD.sources[key];
+    const t = src && src.dataTime ? src.dataTime(s.data) : s.t;
+    return Date.now() - t;
+  };
+  SD.fmtAge = (ms) => {
+    if (!isFinite(ms)) return 'no data yet';
+    const m = Math.round(ms / 60e3);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m} min ago`;
+    const h = Math.floor(m / 60);
+    if (h < 48) return `${h} h ${m % 60 ? (m % 60) + ' min ' : ''}ago`;
+    return `${Math.floor(h / 24)} days ago`;
+  };
+  SD.updateAges = function () {
+    document.querySelectorAll('[data-age-of]').forEach((el) => {
+      const k = el.getAttribute('data-age-of');
+      const age = SD.ageOf(k);
+      const src = SD.sources[k];
+      let txt = SD.fmtAge(age);
+      if (fails[k] && src && src.lastError) txt += ' · retrying';
+      if (el.textContent !== txt) el.textContent = txt;
+    });
+    document.querySelectorAll('[data-stale-of]').forEach((el) => {
+      const k = el.getAttribute('data-stale-of');
+      const src = SD.sources[k];
+      if (!src) return;
+      const age = SD.ageOf(k);
+      el.classList.toggle('stale', age > src.staleAfter && age <= src.veryStaleAfter);
+      el.classList.toggle('very-stale', age > src.veryStaleAfter);
+      el.classList.toggle('no-data', !isFinite(age));
+    });
+  };
+
+  // ---------------------------------------------------------------- formatting
+  const fmtCache = {};
+  const fmt = (opts) => {
+    const k = JSON.stringify(opts);
+    return (fmtCache[k] = fmtCache[k] || new Intl.DateTimeFormat('en-AU', Object.assign({ timeZone: SD.config.tz }, opts)));
+  };
+  SD.fmtTime = (t) => fmt({ hour: 'numeric', minute: '2-digit', hour12: true }).format(t).replace(/\s/g, '').replace(/([ap])m/i, (m, x) => x.toLowerCase() + 'm');
+  SD.fmtTimeShort = (t) => SD.fmtTime(t).replace(':00', '');
+  SD.fmtHour = (t) => fmt({ hour: 'numeric', hour12: true }).format(t).replace(/\s?([ap])m/i, (m, x) => x.toLowerCase());
+  SD.fmtClock = (t) => fmt({ hour: 'numeric', minute: '2-digit', hour12: false }).format(t);
+  SD.fmtDate = (t) => fmt({ weekday: 'long', day: 'numeric', month: 'long' }).format(t);
+  SD.fmtDay = (t) => fmt({ weekday: 'short' }).format(t);
+  SD.localHM = (t) => { const [h, m] = fmt({ hour: '2-digit', minute: '2-digit', hour12: false }).format(t).split(':').map(Number); return (h % 24) * 60 + m; };
+  SD.localDateKey = (t) => fmt({ year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+
+  SD.compass = (deg) => {
+    if (deg == null) return '–';
+    const pts = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+    return pts[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+  };
+  SD.knots = (kmh) => kmh / 1.852;
+  // Wind relative to the beach. Offshore = blowing from land to sea = smooth surf, less sand blast.
+  SD.windRelation = (fromDeg) => {
+    const offshoreFrom = (SD.config.beachFacing + 180) % 360;
+    let diff = Math.abs(((fromDeg - offshoreFrom) % 360 + 540) % 360 - 180);
+    if (diff <= 45) return 'offshore';
+    if (diff >= 135) return 'onshore';
+    return 'cross-shore';
+  };
+  SD.uvCategory = (uv) => {
+    if (uv == null) return { label: '–', cls: 'uv-none' };
+    if (uv < 3) return { label: 'Low', cls: 'uv-low' };
+    if (uv < 6) return { label: 'Moderate', cls: 'uv-mod' };
+    if (uv < 8) return { label: 'High', cls: 'uv-high' };
+    if (uv < 11) return { label: 'Very high', cls: 'uv-vhigh' };
+    return { label: 'Extreme', cls: 'uv-ext' };
+  };
+  // Sun-protection window (UV >= 3) for a given day, like the BOM "sun protection times".
+  SD.sunProtection = (hourly, dayKey) => {
+    const hrs = hourly.filter((h) => SD.localDateKey(h.t) === dayKey && h.uv_index >= 3);
+    if (!hrs.length) return null;
+    return { from: hrs[0].t, to: hrs[hrs.length - 1].t + 3600e3 };
+  };
+
+  const WMO = {
+    0: ['Clear', 'clear'], 1: ['Mostly clear', 'clear'], 2: ['Partly cloudy', 'partly'], 3: ['Overcast', 'cloud'],
+    45: ['Fog', 'fog'], 48: ['Fog', 'fog'],
+    51: ['Light drizzle', 'drizzle'], 53: ['Drizzle', 'drizzle'], 55: ['Heavy drizzle', 'drizzle'], 56: ['Freezing drizzle', 'drizzle'], 57: ['Freezing drizzle', 'drizzle'],
+    61: ['Light rain', 'rain'], 63: ['Rain', 'rain'], 65: ['Heavy rain', 'rain'], 66: ['Freezing rain', 'rain'], 67: ['Freezing rain', 'rain'],
+    71: ['Light snow', 'snow'], 73: ['Snow', 'snow'], 75: ['Heavy snow', 'snow'], 77: ['Snow grains', 'snow'],
+    80: ['Showers', 'showers'], 81: ['Showers', 'showers'], 82: ['Heavy showers', 'showers'], 85: ['Snow showers', 'snow'], 86: ['Snow showers', 'snow'],
+    95: ['Thunderstorm', 'storm'], 96: ['Storm, hail', 'storm'], 99: ['Storm, hail', 'storm'],
+  };
+  SD.weatherText = (code) => (WMO[code] || ['–'])[0];
+  SD.weatherKind = (code) => (WMO[code] || [null, 'cloud'])[1];
+
+  // ---------------------------------------------------------------- theme (day / night)
+  SD.isNight = function () {
+    const mode = SD.config.theme;
+    if (mode === 'night') return true;
+    if (mode === 'day') return false;
+    const now = Date.now();
+    const w = SD.state.weather && SD.state.weather.data;
+    const today = w && w.daily.find((d) => SD.localDateKey(d.t) === SD.localDateKey(now));
+    if (today) return now < today.sunrise - 20 * 60e3 || now > today.sunset + 30 * 60e3;
+    const m = SD.localHM(now);
+    return m < 6 * 60 || m > 20 * 60;
+  };
+  function applyTheme() {
+    const night = SD.isNight();
+    const want = night ? 'night' : 'day';
+    if (document.documentElement.dataset.theme !== want) {
+      document.documentElement.dataset.theme = want;
+      (listeners['theme'] || []).forEach((fn) => safe(() => fn(want)));
+    }
+  }
+  SD.onTheme = (fn) => { (listeners['theme'] = listeners['theme'] || []).push(fn); };
+
+  // ---------------------------------------------------------------- burn-in protection
+  // Moves the whole layout by a few pixels every few minutes. Invisible from across the room.
+  let shiftStep = 0;
+  function burnInShift() {
+    const path = [[0, 0], [2, 1], [3, 3], [1, 4], [-1, 3], [-2, 1], [-1, -1], [1, -2]];
+    const [x, y] = path[shiftStep++ % path.length];
+    document.documentElement.style.setProperty('--shift-x', x + 'px');
+    document.documentElement.style.setProperty('--shift-y', y + 'px');
+  }
+
+  // ---------------------------------------------------------------- wake lock
+  let wakeLock = null;
+  async function keepAwake() {
+    try {
+      if ('wakeLock' in navigator && !document.hidden && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch (e) { /* not allowed without a gesture on some browsers; kiosk apps handle this instead */ }
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+
+  // ---------------------------------------------------------------- self-healing reloads
+  const bootTime = Date.now();
+  let lastReloadCheckDay = SD.localDateKey(bootTime);
+  function canReload() { return navigator.onLine !== false; }
+  function reload(reason) {
+    try { localStorage.setItem(LS + 'lastReload', JSON.stringify({ t: Date.now(), reason })); } catch (e) {}
+    location.reload();
+  }
+  function healthCheck() {
+    const now = Date.now();
+    // 1. Nightly reload, once per day, after the configured time, only when online.
+    const [rh, rm] = SD.config.nightlyReload.split(':').map(Number);
+    const dayKey = SD.localDateKey(now);
+    if (dayKey !== lastReloadCheckDay && SD.localHM(now) >= rh * 60 + rm && now - bootTime > 3600e3 && canReload()) {
+      return reload('nightly');
+    }
+    // 2. Error storm (something is badly wrong): reload, at most every 30 min.
+    if (SD.health.recentErrorCount(10 * 60e3) > 60 && now - bootTime > 30 * 60e3 && canReload()) return reload('error-storm');
+    // 3. Memory creep (Chrome-only API).
+    const mem = performance && performance.memory;
+    if (mem && mem.usedJSHeapSize > 0.7 * mem.jsHeapSizeLimit && canReload()) return reload('memory');
+    // 4. Everything stale for a long time despite being "online": hard reset.
+    const keys = ['weather', 'marine'];
+    if (keys.every((k) => SD.ageOf(k) > 2 * 3600e3) && now - bootTime > 2 * 3600e3 && canReload()) return reload('all-stale');
+  }
+  SD.lastReload = () => { try { return JSON.parse(localStorage.getItem(LS + 'lastReload')); } catch (e) { return null; } };
+
+  // ---------------------------------------------------------------- clock + tick
+  SD.tickListeners = [];
+  SD.onTick = (fn) => SD.tickListeners.push(fn);
+  function tick() {
+    safe(SD.updateAges);
+    safe(applyTheme);
+    SD.tickListeners.forEach((fn) => safe(fn));
+  }
+
+  SD.boot = function (opts = {}) {
+    applyTheme();
+    burnInShift();
+    keepAwake();
+    SD.start(opts.sources);
+    tick();
+    setInterval(tick, 15e3);
+    setInterval(burnInShift, 3 * 60e3);
+    setInterval(healthCheck, 60e3);
+    document.addEventListener('click', keepAwake, { once: true });
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !params.has('nosw')) {
+      navigator.serviceWorker.register('sw.js').catch((e) => SD.health.error(e, 'sw'));
+    }
+  };
+})();
+</script>
+<script>
+/*
+ * Beach cam feed. The Randwick council cams publish a live JPEG snapshot (~every 60 s) on a CORS-open CDN.
+ * The council's HLS video is restricted to their own site, so we use the snapshots.
+ *
+ * Reliability:
+ *  - polls with cache-busting, timeout and exponential backoff
+ *  - frozen detection: the snapshot's Last-Modified hasn't advanced for camFrozenAfterMs
+ *  - after repeated failures or a freeze, falls back to the next cam in the list
+ *  - keeps probing the preferred cam and returns to it once it is healthy again
+ *  - revokes object URLs so a 24/7 page doesn't leak image memory
+ */
+(function () {
+  'use strict';
+  const SD = window.SD;
+
+  class CamFeed {
+    /**
+     * @param {HTMLElement} root  element containing  img.cam-a, img.cam-b (cross-fade pair) and [data-cam-label], [data-cam-status]
+     * @param {string[]} list     cam ids in preference order
+     * @param {object} opts       { rotateMs: 0 = no rotation; otherwise cycles through healthy cams }
+     */
+    constructor(root, list, opts = {}) {
+      this.root = root;
+      this.list = list.filter((id) => SD.CAMS[id]);
+      this.opts = opts;
+      this.imgs = [root.querySelector('.cam-a'), root.querySelector('.cam-b')];
+      this.front = 0;
+      this.urls = [null, null];
+      this.idx = 0; // currently shown cam
+      this.health = {}; // id -> { fails, lastImageTime, lastChange, frozen, lastOk }
+      this.list.forEach((id) => (this.health[id] = { fails: 0, lastImageTime: 0, lastChange: 0, frozen: false, lastOk: 0 }));
+      this.timer = null;
+      this.lastRotate = Date.now();
+      this.poll = this.poll.bind(this);
+    }
+
+    start() { this.poll(); return this; }
+    get current() { return this.list[this.idx]; }
+
+    async fetchSnapshot(id) {
+      const res = await SD.fetchWithTimeout(SD.camUrl(id) + '?t=' + Date.now(), {}, 20000);
+      const type = res.headers.get('Content-Type') || '';
+      const lm = Date.parse(res.headers.get('Last-Modified') || '') || 0;
+      const blob = await res.blob();
+      if (!/image/.test(type) || blob.size < 5000) throw new Error('not an image (' + blob.size + ' bytes)');
+      return { blob, lm };
+    }
+
+    async show(blob) {
+      const url = URL.createObjectURL(blob);
+      const back = 1 - this.front;
+      const img = this.imgs[back];
+      img.src = url;
+      try { await img.decode(); } catch (e) { URL.revokeObjectURL(url); throw new Error('decode failed'); }
+      img.classList.add('on');
+      this.imgs[this.front].classList.remove('on');
+      // Revoke the old image a bit after the fade finishes.
+      const old = this.urls[this.front];
+      setTimeout(() => { if (old) URL.revokeObjectURL(old); }, 2000);
+      this.urls[back] = url;
+      this.front = back;
+    }
+
+    healthy(id) {
+      const h = this.health[id];
+      return h.fails < 3 && !h.frozen;
+    }
+
+    async probe(id) {
+      const h = this.health[id];
+      const snap = await this.fetchSnapshot(id);
+      const now = Date.now();
+      h.fails = 0;
+      h.lastOk = now;
+      const imageTime = snap.lm || now;
+      if (imageTime > h.lastImageTime) { h.lastImageTime = imageTime; h.lastChange = now; }
+      // Different CDN edges serve slightly different ages; we only care whether it ever advances.
+      h.frozen = now - h.lastImageTime > SD.config.camFrozenAfterMs && now - h.lastChange > SD.config.camFrozenAfterMs;
+      return snap;
+    }
+
+    async poll() {
+      clearTimeout(this.timer);
+      let delay = SD.config.camRefreshMs;
+      const id = this.current;
+      const h = this.health[id];
+      try {
+        // Rotation mode: move on to the next healthy cam every rotateMs.
+        if (this.opts.rotateMs && Date.now() - this.lastRotate > this.opts.rotateMs) {
+          this.lastRotate = Date.now();
+          const next = this.nextHealthy(this.idx);
+          if (next >= 0 && next !== this.idx) { this.idx = next; return this.poll(); }
+        }
+        // Not rotating and not on the preferred cam: check whether the preferred one recovered (every ~5 min).
+        if (!this.opts.rotateMs && this.idx !== 0 && Date.now() - (this.lastPreferredProbe || 0) > 5 * 60e3) {
+          this.lastPreferredProbe = Date.now();
+          try {
+            const snap = await this.probe(this.list[0]);
+            if (!this.health[this.list[0]].frozen) { this.idx = 0; await this.show(snap.blob); this.render(); this.timer = setTimeout(this.poll, delay); return; }
+          } catch (e) { this.health[this.list[0]].fails++; }
+        }
+        const snap = await this.probe(id);
+        if (h.frozen) throw new Error('frozen');
+        await this.show(snap.blob);
+        this.allDown = 0;
+      } catch (e) {
+        if (e.message !== 'frozen') h.fails++;
+        SD.health.error(e, 'cam ' + id);
+        if (!this.healthy(id)) {
+          const next = this.nextHealthy(this.idx);
+          if (next >= 0) { this.idx = next; delay = 500; this.allDown = 0; }
+          else {
+            // Every cam is failing: stay put, try the next cam on each slow retry (30 s → 5 min).
+            this.allDown = (this.allDown || 0) + 1;
+            delay = Math.min(5 * 60e3, 15e3 * 2 ** Math.min(this.allDown, 5));
+            this.idx = (this.idx + 1) % this.list.length;
+            this.health[this.current].fails = 2; // one more failure marks it unhealthy again
+          }
+        } else {
+          delay = 10e3 * h.fails;
+        }
+      }
+      this.render();
+      this.timer = setTimeout(this.poll, delay);
+    }
+
+    // Index of the next healthy cam after `from`, or -1 if none is healthy.
+    nextHealthy(from) {
+      for (let k = 1; k <= this.list.length; k++) {
+        const i = (from + k) % this.list.length;
+        if (this.healthy(this.list[i])) return i;
+      }
+      return -1;
+    }
+
+    render() {
+      const id = this.current, h = this.health[id];
+      const label = this.root.querySelector('[data-cam-label]');
+      const status = this.root.querySelector('[data-cam-status]');
+      if (label) label.textContent = SD.CAMS[id] + (this.idx !== 0 && !this.opts.rotateMs ? ' (backup)' : '');
+      const age = h.lastImageTime ? Date.now() - h.lastImageTime : Infinity;
+      let text, cls;
+      if (!h.lastOk) { text = h.fails ? 'cam offline · retrying' : 'connecting…'; cls = 'bad'; }
+      else if (h.frozen) { text = 'frozen · ' + SD.fmtAge(age); cls = 'bad'; }
+      else if (h.fails) { text = 'reconnecting · ' + SD.fmtAge(age); cls = 'warn'; }
+      else if (age > 3 * 60e3) { text = 'image ' + SD.fmtAge(age); cls = 'warn'; }
+      else { text = 'live · ' + SD.fmtTime(h.lastImageTime); cls = 'ok'; }
+      if (status) { status.textContent = text; status.className = 'cam-status ' + cls; }
+      this.root.classList.toggle('cam-down', !h.lastOk || h.frozen);
+    }
+  }
+
+  SD.CamFeed = CamFeed;
+  // Re-render cam status text on the global tick so "image 4 min ago" keeps counting.
+  SD.camFeeds = [];
+  SD.addCam = (root, list, opts) => { const f = new CamFeed(root, list, opts).start(); SD.camFeeds.push(f); return f; };
+  SD.onTick(() => SD.camFeeds.forEach((f) => f.render()));
+})();
+</script>
+<script>
+/*
+ * Shared render helpers: SVG charts (wind, tide, UV), weather icons, radar map.
+ * Charts are plain SVG strings sized by viewBox, so they scale with the layout and cost nothing to redraw.
+ */
+(function () {
+  'use strict';
+  const SD = window.SD;
+  const W = (SD.W = {});
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  W.esc = esc;
+  W.set = (root, sel, val) => { const el = (root || document).querySelector(sel); if (el && el.textContent !== String(val)) el.textContent = val; };
+  W.html = (root, sel, val) => { const el = (root || document).querySelector(sel); if (el && el._h !== val) { el.innerHTML = val; el._h = val; } };
+  W.r0 = (x) => (x == null || isNaN(x) ? '–' : Math.round(x));
+  W.r1 = (x) => (x == null || isNaN(x) ? '–' : (Math.round(x * 10) / 10).toFixed(1));
+
+  // ---------------------------------------------------------------- icons (stroke-based, inherit currentColor)
+  const ICON = {
+    sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/>',
+    moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+    cloud: '<path d="M7 18.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 11 3.75 3.75 0 0 0 7 18.5z"/>',
+    rain: '<path d="M7 15.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 8 3.75 3.75 0 0 0 7 15.5z"/><path d="M8.5 18.5l-1 2.5M12.5 18.5l-1 2.5M16.5 18.5l-1 2.5"/>',
+    storm: '<path d="M7 14.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 7 3.75 3.75 0 0 0 7 14.5z"/><path d="M12.5 14.5 10.5 18h3l-2 3.5"/>',
+    fog: '<path d="M4 9h16M6 13h12M4 17h16"/>',
+    snow: '<path d="M7 15.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 8 3.75 3.75 0 0 0 7 15.5z"/><path d="M9 19.5h.01M12 21h.01M15 19.5h.01"/>',
+    partlyDay: '<circle cx="8.5" cy="8.5" r="3"/><path d="M8.5 2.5v1.3M2.5 8.5h1.3M4.3 4.3l.9.9M12.7 4.3l-.9.9"/><path d="M9 19.5h8.5a3.5 3.5 0 0 0 .5-6.96 5.2 5.2 0 0 0-9.9.96A3.25 3.25 0 0 0 9 19.5z"/>',
+    partlyNight: '<path d="M12 7.5A4.5 4.5 0 0 1 6.5 3a4.6 4.6 0 1 0 5.5 4.5z"/><path d="M9 19.5h8.5a3.5 3.5 0 0 0 .5-6.96 5.2 5.2 0 0 0-9.9.96A3.25 3.25 0 0 0 9 19.5z"/>',
+    sunrise: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 3v5M9 6l3-3 3 3M4.5 12.5l1.4 1M19.5 12.5l-1.4 1"/>',
+    sunset: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 3v5M9 5l3 3 3-3M4.5 12.5l1.4 1M19.5 12.5l-1.4 1"/>',
+    wave: '<path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M7 10c0-3.5 3-6 6.5-6"/>',
+    drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    thermo: '<path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/>',
+  };
+  W.icon = (name, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ''}</svg>`;
+  W.weatherIcon = (code, isDay, cls) => {
+    const k = SD.weatherKind(code);
+    const map = { clear: isDay ? 'sun' : 'moon', partly: isDay ? 'partlyDay' : 'partlyNight', cloud: 'cloud', fog: 'fog', drizzle: 'rain', rain: 'rain', showers: 'rain', storm: 'storm', snow: 'snow' };
+    return W.icon(map[k] || 'cloud', cls);
+  };
+  // Arrow pointing where the wind is GOING (from + 180), the convention on most wind maps.
+  W.windArrow = (fromDeg, cls = '') => `<svg class="ico arrow ${cls}" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(${(fromDeg + 180) % 360} 12 12)"><path d="M12 1.5 19.5 10 H14.6 V22.5 H9.4 V10 H4.5 Z" fill="currentColor"/></g></svg>`;
+
+  // ---------------------------------------------------------------- wind chart (next N hours)
+  // Bars = mean wind, tick above = gust, arrows under the bars every 2-3 h. One series, one colour.
+  W.windChart = function (hourly, opts = {}) {
+    const hours = opts.hours || 24;
+    const now = Date.now();
+    const rows = hourly.filter((h) => h.t >= now - 3600e3 + 1).slice(0, hours);
+    if (!rows.length) return '';
+    const w = opts.width || 600, h = opts.height || 200;
+    const padL = 34, padR = 6, padT = 14, padB = 52;
+    const max = Math.max(30, Math.ceil(Math.max(...rows.map((r) => r.wind_gusts_10m || 0)) / 10) * 10);
+    const iw = (w - padL - padR) / rows.length;
+    const y = (v) => padT + (h - padT - padB) * (1 - v / max);
+    const every = rows.length > 16 ? 3 : 2;
+    let s = `<svg class="chart wind-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Wind forecast, next ${rows.length} hours">`;
+    // gridlines every 10 km/h
+    for (let v = 0; v <= max; v += 10) {
+      s += `<line class="grid" x1="${padL}" x2="${w - padR}" y1="${y(v)}" y2="${y(v)}"/>`;
+      s += `<text class="axis" x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    }
+    rows.forEach((r, i) => {
+      const x = padL + i * iw;
+      const bw = Math.max(2, iw - 2);
+      const top = y(r.wind_speed_10m || 0);
+      const strong = r.wind_speed_10m >= 30;
+      s += `<path class="bar${strong ? ' strong' : ''}" d="M${x + 1},${y(0)} V${top + 3} q0,-3 3,-3 h${bw - 6} q3,0 3,3 V${y(0)} Z"/>`;
+      if (r.wind_gusts_10m != null) s += `<line class="gust" x1="${x + 1}" x2="${x + 1 + bw}" y1="${y(r.wind_gusts_10m)}" y2="${y(r.wind_gusts_10m)}"/>`;
+      if (i % every === 0) {
+        const cx = x + iw / 2;
+        s += `<g transform="translate(${cx},${h - padB + 16}) rotate(${(r.wind_direction_10m + 180) % 360})"><path class="dir" d="M0,-8 5,7 0,4 -5,7z"/></g>`;
+        s += `<text class="axis" x="${cx}" y="${h - 8}" text-anchor="middle">${i === 0 ? 'now' : SD.fmtHour(r.t)}</text>`;
+      }
+    });
+    s += `<text class="unit" x="${padL - 6}" y="${padT - 3}" text-anchor="end">km/h</text>`;
+    s += '</svg>';
+    return s;
+  };
+
+  // ---------------------------------------------------------------- tide chart
+  W.tideChart = function (marine, opts = {}) {
+    const now = Date.now();
+    const from = now - (opts.before || 3) * 3600e3, to = now + (opts.after || 21) * 3600e3;
+    const pts = marine.hourly.filter((r) => r.t >= from - 3600e3 && r.t <= to + 3600e3 && r.sea_level_height_msl != null);
+    if (pts.length < 3) return '';
+    const w = opts.width || 600, h = opts.height || 180;
+    const padL = 6, padR = 6, padT = 34, padB = 26;
+    const vals = pts.map((p) => p.sea_level_height_msl);
+    const lo = Math.min(...vals) - 0.05, hi = Math.max(...vals) + 0.05;
+    const x = (t) => padL + (w - padL - padR) * (t - from) / (to - from);
+    const y = (v) => padT + (h - padT - padB) * (1 - (v - lo) / (hi - lo));
+    // Smooth curve via Catmull-Rom -> cubic Bezier
+    let d = `M${x(pts[0].t)},${y(vals[0])}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      const c1x = x(p1.t) + (x(p2.t) - x(p0.t)) / 6, c1y = y(p1.sea_level_height_msl) + (y(p2.sea_level_height_msl) - y(p0.sea_level_height_msl)) / 6;
+      const c2x = x(p2.t) - (x(p3.t) - x(p1.t)) / 6, c2y = y(p2.sea_level_height_msl) - (y(p3.sea_level_height_msl) - y(p1.sea_level_height_msl)) / 6;
+      d += ` C${c1x},${c1y} ${c2x},${c2y} ${x(p2.t)},${y(p2.sea_level_height_msl)}`;
+    }
+    const area = d + ` L${x(pts[pts.length - 1].t)},${h - padB} L${x(pts[0].t)},${h - padB} Z`;
+    let s = `<svg class="chart tide-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Tide, next 24 hours"><defs><clipPath id="tclip"><rect x="${padL}" y="0" width="${w - padL - padR}" height="${h}"/></clipPath></defs><g clip-path="url(#tclip)">`;
+    s += `<path class="tide-area" d="${area}"/><path class="tide-line" d="${d}"/></g>`;
+    // now marker
+    s += `<line class="now" x1="${x(now)}" x2="${x(now)}" y1="${padT - 6}" y2="${h - padB}"/>`;
+    marine.tides.filter((t) => t.t > from && t.t < to).forEach((t) => {
+      const tx = Math.min(w - 40, Math.max(40, x(t.t)));
+      const ty = y(t.h);
+      s += `<circle class="tide-pt" cx="${x(t.t)}" cy="${ty}" r="5"/>`;
+      const label = `${t.type === 'high' ? 'High' : 'Low'} ${SD.fmtTime(t.t)}`;
+      const ly = t.type === 'high' ? ty - 12 : ty + 22;
+      s += `<text class="tide-lbl" x="${tx}" y="${Math.max(14, Math.min(h - padB + 18, ly))}" text-anchor="middle">${label}</text>`;
+    });
+    s += `<text class="axis" x="${x(now)}" y="${h - 6}" text-anchor="middle">now</text>`;
+    s += '</svg>';
+    return s;
+  };
+  W.nextTides = (marine, n = 2) => marine.tides.filter((t) => t.t > Date.now()).slice(0, n);
+  // Rising or falling right now, from the hourly series.
+  W.tideTrend = (marine) => {
+    const now = Date.now();
+    const i = marine.hourly.findIndex((r) => r.t > now);
+    if (i < 1) return null;
+    return marine.hourly[i].sea_level_height_msl > marine.hourly[i - 1].sea_level_height_msl ? 'rising' : 'falling';
+  };
+
+  // ---------------------------------------------------------------- UV strip (today, daylight hours)
+  W.uvStrip = function (hourly, opts = {}) {
+    const now = Date.now();
+    const today = SD.localDateKey(now);
+    const rows = hourly.filter((r) => SD.localDateKey(r.t) === today && r.is_day);
+    if (!rows.length) return '';
+    const w = opts.width || 600, h = opts.height || 70;
+    const padB = 20, padT = 4;
+    const iw = w / rows.length;
+    const max = Math.max(12, ...rows.map((r) => r.uv_index || 0));
+    let s = `<svg class="chart uv-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="UV index today">`;
+    rows.forEach((r, i) => {
+      const v = r.uv_index || 0;
+      const bh = Math.max(2, (h - padB - padT) * v / max);
+      const x = i * iw + 1;
+      s += `<rect class="${SD.uvCategory(v).cls} ${r.t + 3600e3 < now ? 'past' : ''}" x="${x}" y="${h - padB - bh}" width="${Math.max(2, iw - 2)}" height="${bh}" rx="2"/>`;
+      if (i % 3 === 0) s += `<text class="axis" x="${x + iw / 2}" y="${h - 4}" text-anchor="middle">${SD.fmtHour(r.t)}</text>`;
+    });
+    const ni = rows.findIndex((r) => r.t + 3600e3 > now);
+    if (ni >= 0) { const nx = ni * iw + iw * ((now - rows[ni].t) / 3600e3); s += `<line class="now" x1="${nx}" x2="${nx}" y1="0" y2="${h - padB}"/>`; }
+    s += '</svg>';
+    return s;
+  };
+
+  // ---------------------------------------------------------------- radar map (Leaflet + RainViewer)
+  // RainViewer's free tiles stop at zoom 7, so we draw them at 7 and let Leaflet upscale.
+  W.radarMap = function (el, opts = {}) {
+    if (!window.L) { el.innerHTML = '<div class="radar-missing">Radar map library failed to load</div>'; return null; }
+    const c = SD.config.beach;
+    const map = L.map(el, {
+      zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+      boxZoom: false, keyboard: false, touchZoom: false, fadeAnimation: false, zoomAnimation: false,
+    }).setView([c.lat - 0.05, c.lon - 0.12], opts.zoom || 8);
+    let base = null;
+    function setBase() {
+      const night = document.documentElement.dataset.theme === 'night' || opts.dark;
+      // Esri's gray canvas tiles: no key needed (CARTO now requires one).
+      const url = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${night ? 'World_Dark_Gray_Base' : 'World_Light_Gray_Base'}/MapServer/tile/{z}/{y}/{x}`;
+      if (base && base._url === url) return;
+      if (base) map.removeLayer(base);
+      base = L.tileLayer(url, { maxZoom: 12, attribution: 'Tiles © Esri · Radar © RainViewer' }).addTo(map);
+    }
+    setBase();
+    SD.onTheme(setBase);
+    L.circleMarker([c.lat, c.lon], { radius: 7, weight: 3, color: '#fff', fillColor: '#e0452b', fillOpacity: 1 }).addTo(map);
+
+    const layers = new Map(); // path -> tileLayer
+    let frames = [], pos = 0, anim = null;
+    const label = opts.labelEl;
+    function layerFor(host, f) {
+      if (!layers.has(f.path)) {
+        const l = L.tileLayer(`${host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, { maxNativeZoom: 7, maxZoom: 12, opacity: 0, tileSize: 256, zIndex: 5 });
+        l.addTo(map);
+        layers.set(f.path, l);
+      }
+      return layers.get(f.path);
+    }
+    function showFrame(i) {
+      if (!frames.length) return;
+      pos = (i + frames.length) % frames.length;
+      frames.forEach((f, k) => { const l = layers.get(f.path); if (l) l.setOpacity(k === pos ? 0.75 : 0); });
+      if (label) {
+        const f = frames[pos];
+        label.textContent = (pos === frames.length - 1 ? 'Radar ' : 'Radar ') + SD.fmtTime(f.time * 1000);
+        label.classList.toggle('latest', pos === frames.length - 1);
+      }
+    }
+    SD.on('radar', (d) => {
+      const keep = new Set(d.frames.map((f) => f.path));
+      // drop layers that are no longer in the frame list (avoids unbounded growth over days)
+      for (const [p, l] of layers) if (!keep.has(p)) { map.removeLayer(l); layers.delete(p); }
+      frames = d.frames;
+      frames.forEach((f) => layerFor(d.host, f));
+      showFrame(frames.length - 1);
+      clearInterval(anim);
+      // play the loop; hold the latest frame for longer
+      let hold = 0;
+      anim = setInterval(() => {
+        if (pos === frames.length - 1 && hold++ < 4) return;
+        hold = 0;
+        showFrame(pos + 1);
+      }, 700);
+    });
+    // Leaflet must re-measure if the container was resized (rotation, kiosk app resize)
+    window.addEventListener('resize', () => map.invalidateSize());
+    return map;
+  };
+})();
+
+/*
+ * Field binding. Layouts mark elements with data-f="name" (text) or data-h="name" (HTML) and this
+ * fills them whenever the source updates. Keeps each layout file to markup and styling.
+ */
+(function () {
+  'use strict';
+  const SD = window.SD, W = SD.W;
+  const r0 = W.r0, r1 = W.r1;
+
+  function fill(fields, isHtml) {
+    for (const k in fields) {
+      const attr = isHtml ? 'data-h' : 'data-f';
+      document.querySelectorAll(`[${attr}="${k}"]`).forEach((el) => {
+        let v = fields[k];
+        if (typeof v === 'function') { const w = Math.round(el.clientWidth), h = Math.round(el.clientHeight); if (!w || !h) return; v = v(w, h); }
+        if (isHtml) { if (el._h !== v) { el.innerHTML = v; el._h = v; } }
+        else if (el.textContent !== String(v)) el.textContent = v;
+      });
+    }
+  }
+  function cls(name, add, remove) {
+    document.querySelectorAll(`[data-c="${name}"]`).forEach((el) => { remove.forEach((c) => el.classList.remove(c)); if (add) el.classList.add(add); });
+  }
+  W.fill = fill;
+
+  W.bindAll = function () {
+    const uvClasses = ['uv-low', 'uv-mod', 'uv-high', 'uv-vhigh', 'uv-ext', 'uv-none'];
+    SD.on('weather', (w) => {
+      const c = w.current;
+      const now = Date.now();
+      const todayKey = SD.localDateKey(now);
+      const today = w.daily.find((d) => SD.localDateKey(d.t) === todayKey) || w.daily[0];
+      const tomorrow = w.daily.find((d) => d.t > today.t);
+      const rel = SD.windRelation(c.windDir);
+      const uvc = SD.uvCategory(c.uv), uvMaxC = SD.uvCategory(today.uvMax);
+      const prot = SD.sunProtection(w.hourly, todayKey);
+      // next sunrise/sunset event
+      const nextSun = [today.sunrise, today.sunset, tomorrow && tomorrow.sunrise].filter((t) => t && t > now)[0];
+      // rain in the next 3 h
+      const next3 = w.hourly.filter((h) => h.t > now - 3600e3 && h.t < now + 3 * 3600e3);
+      const rain3 = Math.max(0, ...next3.map((h) => h.precipitation_probability || 0));
+      fill({
+        temp: r0(c.temp), feels: r0(c.feels), rh: r0(c.rh), cond: SD.weatherText(c.code),
+        wind: r0(c.wind), windKn: r0(SD.knots(c.wind)), gust: r0(c.gust), gustKn: r0(SD.knots(c.gust)),
+        windDir: SD.compass(c.windDir), windRel: rel,
+        uv: r1(c.uv).replace(/\.0$/, ''), uvCat: uvc.label, uvMax: r0(today.uvMax), uvMaxCat: uvMaxC.label,
+        uvWindow: prot ? `Sun protection ${SD.fmtTime(prot.from)} – ${SD.fmtTime(prot.to)}` : 'No sun protection needed today',
+        uvWindowShort: prot ? `${SD.fmtTimeShort(prot.from)}–${SD.fmtTimeShort(prot.to)}` : 'not needed',
+        sunrise: SD.fmtTime(today.sunrise), sunset: SD.fmtTime(today.sunset),
+        nextSunLabel: nextSun === today.sunset ? 'Sunset' : 'Sunrise', nextSun: nextSun ? SD.fmtTime(nextSun) : '–',
+        todayMax: r0(today.max), todayMin: r0(today.min), rainChance: r0(today.rainProb), rainToday: r1(today.rain),
+        rain3: r0(rain3),
+        tomorrowMax: tomorrow ? r0(tomorrow.max) : '–', tomorrowCond: tomorrow ? SD.weatherText(tomorrow.code) : '',
+        cell: `${w.cellLat.toFixed(2)}, ${w.cellLon.toFixed(2)}`,
+      });
+      fill({
+        condIcon: W.weatherIcon(c.code, c.isDay),
+        windArrow: W.windArrow(c.windDir),
+        windChart: (width, height) => W.windChart(w.hourly, { hours: 24, width, height }),
+        windChart12: (width, height) => W.windChart(w.hourly, { hours: 12, width, height }),
+        uvChart: (width, height) => W.uvStrip(w.hourly, { width, height }),
+        forecast: w.daily.filter((d) => d.t >= today.t).slice(0, 3).map((d, i) =>
+          `<div class="fc"><div class="fc-day">${i === 0 ? 'Today' : SD.fmtDay(d.t)}</div>${W.weatherIcon(d.code, 1)}<div class="fc-t"><b>${r0(d.max)}°</b> <span class="muted">${r0(d.min)}°</span></div><div class="fc-r">${d.rainProb ? r0(d.rainProb) + '%' : ''}</div></div>`).join(''),
+      }, true);
+      cls('windRel', rel, ['offshore', 'onshore', 'cross-shore']);
+      cls('uvCat', uvc.cls, uvClasses);
+      cls('uvMaxCat', uvMaxC.cls, uvClasses);
+    });
+    SD.on('inland', (d) => fill({ inlandTemp: r0(d.temp), inlandMax: r0(d.max) }));
+    SD.on('marine', (m) => {
+      const c = m.current;
+      const nt = W.nextTides(m, 2);
+      const trend = W.tideTrend(m);
+      const fmtT = (t) => t ? `${t.type === 'high' ? 'High' : 'Low'} ${SD.fmtTime(t.t)}` : '–';
+      fill({
+        sst: r1(c.sst), waveH: r1(c.waveH), waveP: r0(c.waveP), swellH: r1(c.swellH), swellP: r0(c.swellP), swellDir: SD.compass(c.swellDir),
+        tideNext1: fmtT(nt[0]), tideNext2: fmtT(nt[1]), tideTrend: trend || '',
+        tideNext1Type: nt[0] ? (nt[0].type === 'high' ? 'High tide' : 'Low tide') : 'Tide', tideNext1Time: nt[0] ? SD.fmtTime(nt[0].t) : '–',
+        tideNext1In: nt[0] ? inText(nt[0].t) : '',
+        seaLevel: (c.seaLevel >= 0 ? '+' : '') + r1(c.seaLevel),
+      });
+      fill({ swellArrow: W.windArrow(c.swellDir), tideChart: (width, height) => W.tideChart(m, { width, height }), tideChartSm: (width, height) => W.tideChart(m, { width, height, before: 2, after: 14 }) }, true);
+    });
+    SD.on('beachwatch', (b) => {
+      fill({ wqForecast: b.pollutionForecast, wqResult: b.latestResult });
+      document.querySelectorAll('[data-stale-of="beachwatch"]').forEach((el) => el.classList.remove('optional'));
+    });
+    const tickClock = () => {
+      const now = Date.now();
+      fill({ clock: SD.fmtClock(now), date: SD.fmtDate(now) });
+    };
+    tickClock();
+    setInterval(tickClock, 5000);
+    let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => ['weather', 'marine'].forEach((k) => SD.state[k] && SD.emit(k)), 300); });
+    // tide / wind charts slide with time: redraw every tick from stored data
+    SD.onTick(() => { ['weather', 'marine'].forEach((k) => SD.state[k] && SD.emit(k)); });
+  };
+  function inText(t) {
+    const m = Math.round((t - Date.now()) / 60e3);
+    if (m < 60) return `in ${m} min`;
+    return `in ${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim();
+  }
+
+  // ?debug shows a live health panel
+  W.healthPanel = function () {
+    if (!SD.config.debug) return;
+    const el = document.createElement('div');
+    el.id = 'health';
+    document.body.appendChild(el);
+    setInterval(() => {
+      const lines = Object.keys(SD.sources).map((k) => `${k.padEnd(10)} ${SD.fmtAge(SD.ageOf(k)).padEnd(12)} fails=${SD.failures(k)}${SD.sources[k].lastError ? ' ' + SD.sources[k].lastError : ''}`);
+      SD.camFeeds.forEach((f, i) => lines.push(`cam${i} ${f.current} ` + JSON.stringify(f.health[f.current])));
+      const lr = SD.lastReload();
+      lines.push(`errors(10m)=${SD.health.recentErrorCount(600e3)} lastReload=${lr ? lr.reason + ' ' + SD.fmtAge(Date.now() - lr.t) : 'none'}`);
+      const mem = performance.memory; if (mem) lines.push(`heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB`);
+      el.textContent = lines.join('\n');
+    }, 2000);
+  };
+})();
+</script>
+<script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const view = qs.get('view') === 'swipe' ? 'swipe' : 'split';
+  const stage = document.getElementById('stage'), track = document.getElementById('track');
+  stage.dataset.view = view;
+
+  SD.W.bindAll();
+  // Each panel has its own cam plus backups (never the other Maroubra cam, so the two panels don't duplicate).
+  const extras = SD.config.cams.filter((c) => !/^maroubra_(north|south)$/.test(c));
+  const feeds = [
+    SD.addCam(document.getElementById('camN'), ['maroubra_north', ...extras]),
+    SD.addCam(document.getElementById('camS'), ['maroubra_south', ...extras]),
+  ];
+
+  // ---------------------------------------------------------------- swipe view
+  if (view === 'swipe') {
+    let idx = 0, lastTouch = Date.now();
+    const dots = [...document.querySelectorAll('#dots button')];
+    const rotateMs = (+qs.get('rotate') || 0) * 1000; // 0 = stay on the cam you picked
+    function go(i, byUser) {
+      idx = (i + 2) % 2;
+      track.style.transform = `translateX(${-50 * idx}%)`;
+      dots.forEach((d, k) => d.classList.toggle('on', k === idx));
+      if (byUser) lastTouch = Date.now();
+      try { localStorage.setItem('sd:v1:swipeIdx', idx); } catch (e) {}
+    }
+    let saved = 0; try { saved = +localStorage.getItem('sd:v1:swipeIdx') || 0; } catch (e) {}
+    go(saved);
+    dots.forEach((d, k) => d.addEventListener('click', () => go(k, true)));
+    document.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') go(idx - 1, true); if (e.key === 'ArrowRight') go(idx + 1, true); });
+    // pointer swipe (touch or mouse drag)
+    let x0 = null, xLast = null, id = null;
+    stage.addEventListener('dragstart', (e) => e.preventDefault()); // stop native image drag hijacking the gesture
+    stage.addEventListener('pointerdown', (e) => { x0 = xLast = e.clientX; id = e.pointerId; track.classList.add('dragging'); });
+    stage.addEventListener('pointermove', (e) => {
+      if (x0 === null || e.pointerId !== id) return;
+      xLast = e.clientX;
+      track.style.transform = `translateX(calc(${-50 * idx}% + ${(xLast - x0) / 2}px))`;
+    });
+    stage.addEventListener('pointerup', (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0; x0 = null;
+      track.classList.remove('dragging');
+      if (Math.abs(dx) > 60) go(idx + (dx < 0 ? 1 : -1), true); else go(idx);
+    });
+    // Cancelled gesture (browser took over, finger left the screen edge): snap back, never switch.
+    stage.addEventListener('pointercancel', () => { x0 = null; track.classList.remove('dragging'); go(idx); });
+
+    SD.onTick(() => {
+      const shown = feeds[idx], other = feeds[1 - idx];
+      // Your Maroubra cam is down/frozen but the other one is fine: show the working one instead of a backup beach.
+      const primaryOk = (f) => f.healthy(f.list[0]) && f.health[f.list[0]].lastOk > 0;
+      if (!primaryOk(shown) && primaryOk(other)) return go(1 - idx);
+      if (rotateMs && Date.now() - lastTouch > rotateMs) { lastTouch = Date.now(); go(idx + 1); }
+    });
+  }
+
+  SD.W.radarMap(document.getElementById('map'), { zoom: 7, labelEl: document.getElementById('frameTime'), dark: true });
+  SD.boot({ sources: ['weather', 'inland', 'marine', 'radar'] });
+  SD.W.healthPanel();
+})();
+</script>
+</body>
+</html>

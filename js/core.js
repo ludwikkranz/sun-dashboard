@@ -458,7 +458,7 @@
     setInterval(burnInShift, 3 * 60e3);
     setInterval(healthCheck, 60e3);
     document.addEventListener('click', keepAwake, { once: true });
-    if ('serviceWorker' in navigator && location.protocol !== 'file:' && !params.has('nosw')) {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !params.has('nosw')) {
       navigator.serviceWorker.register('sw.js').catch((e) => SD.health.error(e, 'sw'));
     }
   };

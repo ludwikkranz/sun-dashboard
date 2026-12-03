@@ -125,7 +125,7 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
   }
 
   console.log('\n1. Every layout renders with data, in day and night, at three screen sizes');
-  const sizes = { tablet: { width: 1280, height: 800 }, ipad: { width: 1024, height: 768 }, phone: { width: 844, height: 390 } };
+  const sizes = { tablet: { width: 1280, height: 800 }, ipad: { width: 1024, height: 768 }, phone: { width: 844, height: 390 }, portrait: { width: 412, height: 915 } };
   for (const f of ['a', 'b', 'c']) {
     for (const theme of ['day', 'night']) {
       for (const [sz, vp] of Object.entries(sizes)) {

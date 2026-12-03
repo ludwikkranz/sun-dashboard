@@ -65,12 +65,48 @@
   .chip.dark { background: rgba(255,255,255,0.16); color: inherit; }
   .chip.dark.offshore { background: rgba(74, 222, 128, 0.28); }
   .chip.dark.onshore { background: rgba(251, 146, 60, 0.32); }
+  .from-s { display: none; }
+  .rd .label { overflow: hidden; text-overflow: ellipsis; }
   .ages { margin-top: 0.6rem; font-size: 0.8rem; opacity: 0.6; }
 
   .radar.inset { position: fixed; top: 0.9rem; right: 0.9rem; width: 24vw; height: 28vh; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
   .radar.inset .frame-time { font-size: 0.85rem; }
   .radar.inset .leaflet-control-attribution { display: none; }
   .radar.inset .attr { position: absolute; right: 0.4rem; bottom: 0.25rem; z-index: 500; font-size: 8px; color: var(--text-3); }
+
+  /* ---------- Portrait (phone/tablet held upright): no overlays, everything stacks at natural shape ---------- */
+  @media (orientation: portrait) {
+    :root { font-size: min(3.7vw, 2.1vh); }
+    body { display: flex; flex-direction: column; height: 100%; }
+    .clockbox { position: static; order: 1; padding: 0.9rem 1.1rem 0.6rem; text-shadow: none; display: flex; align-items: baseline; gap: 0.9rem; flex-wrap: wrap; }
+    .clockbox .clock { font-size: 3.6rem; }
+    .clockbox .date { font-size: 1.15rem; margin: 0; opacity: 0.85; }
+    .stage { position: relative; inset: auto; order: 2; flex: none; height: calc(200vw * 9 / 16 + 3px); }
+    .stage[data-view="swipe"] { height: calc(100vw * 9 / 16); }
+    .track { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    .stage[data-view="swipe"] .track { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+    .stage[data-view="split"] #camN img, .stage[data-view="split"] #camS img { object-position: 50% 50%; }
+    .panel .cam-bar { bottom: 0.5rem; padding: 0 0.8rem; }
+    .stage[data-view="split"] #camS .cam-bar { padding-left: 0.8rem; }
+    .panel .cam-name { font-size: 1.1rem; }
+    .shade.top { display: none; }
+    .shade, :root[data-theme="night"] .shade { height: 40%; background: linear-gradient(transparent, rgba(0,0,0,0.6)); }
+    .dots { position: static; order: 3; transform: none; justify-content: center; padding-top: 0.6rem; }
+    .hud { position: static; order: 4; padding: 0.9rem 1.1rem 0.4rem; }
+    .readings { grid-template-columns: 1fr 1fr; gap: 1.1rem 1rem; }
+    .rd .v { font-size: 2.9rem; }
+    .wind-arrow { width: 2.6rem; height: 2.6rem; }
+    .wind-arrow .ico { width: 1.7rem; height: 1.7rem; }
+    .rd .s { font-size: 1rem; }
+    .rd .label { font-size: 0.8rem; letter-spacing: 0.03em; }
+    .rd .label .chip { font-size: 0.75rem; padding: 0.1rem 0.4rem; }
+    .wind-from { display: none; }
+    .from-s { display: inline; margin-right: 0.4em; }
+    .from-s::after { content: ' ·'; font-weight: 400; }
+    .radar.inset { position: relative; order: 5; top: auto; right: auto; width: auto; height: auto; flex: 1; min-height: 6rem; margin: 0.4rem 1.1rem calc(0.9rem + env(safe-area-inset-bottom, 0px)); }
+    .radar.inset .leaflet-control-attribution { display: block; }
+    .radar.inset .attr { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -108,7 +144,7 @@
     <div class="rd" data-stale-of="weather">
       <div class="label">Wind <span class="chip dark" data-c="windRel" data-f="windRel"></span></div>
       <div class="v val"><span class="wind-arrow" data-h="windArrow"></span><span data-f="windKn">–</span><span class="unit">kn</span><span class="wind-from" data-f="windDir"></span></div>
-      <div class="s val">Gusts <b data-f="gustKn">–</b> kn</div>
+      <div class="s val"><b class="from-s" data-f="windDir"></b>Gusts <b data-f="gustKn">–</b> kn</div>
     </div>
     <div class="rd uv" data-c="uvCat" data-stale-of="weather">
       <div class="label">UV</div>
