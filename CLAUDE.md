@@ -50,6 +50,13 @@ It can include other nearby beaches too.
 - **BOM** (`api.weather.bom.gov.au`): the unofficial JSON API used by the BOM site. Useful for observations and warnings, but not guaranteed.
 - **ARPANSA** (`uvdata.arpansa.gov.au/xml/uvvalues.xml`): measured real-time UV for Sydney. Probably no CORS, so it may need a small proxy.
 
+## Status after session 2 (3 Dec 2026)
+- Steps 1 and 2 are done. Data sources are verified (see README "Data sources"), and three layouts are built: `a.html` Cam Hero, `b.html` Data Wall, `c.html` Ambient.
+- Cams: the council `.m3u8` returns 403 outside the council's site. Don't circumvent it. We use the public snapshot JPEGs at `randwickcc-thumb.secdn.net/randwickcc-channel/play/<id>/thumbnail.jpg` (CORS `*`, about 60 s updates).
+- The BOM API carries a "must not use, copy or share" notice, so it isn't used. Beachwatch has no CORS, so it's wired in but needs a proxy.
+- `node tests/run.js` is the self-test (fixtures plus a fake clock). Run it after changes.
+- Next: the owner picks a layout and tests it, then we pick the device.
+
 ## Environment needed for the next session
 The default cloud environment blocked every one of these hosts. Use an environment whose network allows at least:
 

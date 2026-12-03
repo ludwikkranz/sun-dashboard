@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="refresh" content="90000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Maroubra · Ambient</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="css/base.css">
+<style>
+  /* Picture-frame layout: the cam fills the screen, readings sit on a dark gradient. White text in both themes. */
+  body { background: #000; }
+  .cam.full { position: fixed; inset: 0; border-radius: 0; }
+  .cam.full .cam-bar { top: 0; bottom: auto; padding: 0.8rem 1.1rem 2.5rem; background: linear-gradient(rgba(0,0,0,0.55), transparent); align-items: flex-start; }
+  .cam.full .cam-name { font-size: 1.5rem; }
+  .shade { position: fixed; left: 0; right: 0; bottom: 0; height: 62%; background: linear-gradient(transparent, rgba(0,0,0,0.55) 30%, rgba(0,0,0,0.85)); pointer-events: none; }
+  :root[data-theme="night"] .shade { height: 100%; background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.6) 45%, rgba(0,0,0,0.92)); }
+  .hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 1rem 1.6rem 1.2rem; color: #fff; }
+  :root[data-theme="night"] .hud { color: #b9c0c6; }
+  .hud .label { color: rgba(255,255,255,0.75); }
+  :root[data-theme="night"] .hud .label { color: #7b848c; }
+  .clockbox { position: fixed; left: 1.6rem; top: 2.6rem; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.55); }
+  :root[data-theme="night"] .clockbox { color: #b9c0c6; }
+  .clockbox .clock { font-size: 7.5rem; font-weight: 700; letter-spacing: -0.045em; line-height: 0.9; }
+  .clockbox .date { font-size: 1.55rem; margin-top: 0.3rem; }
+  .clockbox .stamp { font-size: 0.85rem; margin-top: 0.6rem; opacity: 0.8; }
+  .clockbox .stamp span { margin-right: 1rem; }
+  .readings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem 1.4rem; }
+  .rd { position: relative; border-left: 3px solid rgba(255,255,255,0.35); padding-left: 0.8rem; }
+  .rd .v { font-size: 3.4rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin: 0.25rem 0 0.2rem; white-space: nowrap; display: flex; align-items: center; gap: 0.4rem; }
+  .rd .v .unit { color: inherit; opacity: 0.7; }
+  .rd .v .ico { width: 0.8em; height: 0.8em; }
+  .rd .s { font-size: 1.05rem; opacity: 0.85; line-height: 1.3; white-space: nowrap; }
+  .rd.uv { border-left-color: var(--c, rgba(255,255,255,0.35)); }
+  .rd[data-stale-of]::after { top: -1.6rem; right: auto; left: 0.8rem; }
+  .ages { margin-top: 0.7rem; font-size: 0.8rem; opacity: 0.6; }
+  .chip.dark { background: rgba(255,255,255,0.16); color: inherit; }
+  .chip.dark.offshore { background: rgba(74, 222, 128, 0.25); }
+  .chip.dark.onshore { background: rgba(251, 146, 60, 0.3); }
+  /* Small radar inset, top right */
+  .radar.inset { position: fixed; top: 0.9rem; right: 0.9rem; width: 26vw; height: 30vh; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
+  .radar.inset .frame-time { font-size: 0.85rem; }
+  .radar.inset .leaflet-control-attribution { display: none; }
+  .radar.inset .attr { position: absolute; right: 0.4rem; bottom: 0.25rem; z-index: 500; font-size: 8px; color: var(--text-3); }
+  .cam.full .cam-bar { justify-content: flex-start; gap: 1rem; padding-left: 1.6rem; padding-top: 0.5rem; }
+  .cam.full .cam-name { position: fixed; left: 1.6rem; top: 13.6rem; font-size: 1.3rem; }
+  [data-stale-of]::after { white-space: nowrap; }
+</style>
+</head>
+<body>
+<section class="card cam full" id="cam">
+  <img class="cam-a" alt=""><img class="cam-b" alt="">
+  <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status style="position:fixed;left:1.6rem;top:15.6rem"></span></div>
+</section>
+<div class="shade"></div>
+
+<section class="card radar inset" data-stale-of="radar">
+  <div class="map" id="map"></div>
+  <div class="overlay"><span class="frame-time" id="frameTime">Radar</span></div>
+  <div class="attr">© Esri · RainViewer</div>
+</section>
+
+<div class="clockbox"><div class="clock" data-f="clock">--:--</div><div class="date" data-f="date"></div></div>
+<div class="hud">
+  <div class="readings">
+    <div class="rd" data-stale-of="weather">
+      <div class="label">Beach · <span data-f="cond"></span></div>
+      <div class="v val"><span data-f="temp">–</span><span class="unit">°</span></div>
+      <div class="s val">Max <b data-f="todayMax">–</b>° · inland <b data-f="inlandTemp">–</b>°</div>
+    </div>
+    <div class="rd" data-stale-of="weather">
+      <div class="label">Wind <span class="chip dark" data-c="windRel" data-f="windRel"></span></div>
+      <div class="v val"><span data-h="windArrow"></span><span data-f="wind">–</span><span class="unit">km/h</span></div>
+      <div class="s val"><b data-f="windDir"></b> · gusts <b data-f="gust">–</b></div>
+    </div>
+    <div class="rd" data-stale-of="marine">
+      <div class="label">Tide · <span data-f="tideTrend"></span></div>
+      <div class="v val" style="font-size:2.6rem" data-f="tideNext1Time">–</div>
+      <div class="s val"><span data-f="tideNext1Type"></span> <span data-f="tideNext1In"></span></div>
+    </div>
+    <div class="rd uv" data-c="uvCat" data-stale-of="weather">
+      <div class="label">UV · sea</div>
+      <div class="v val"><span data-f="uv">–</span><span class="unit" style="font-size:.4em" data-f="uvCat"></span></div>
+      <div class="s val">Water <b data-f="sst">–</b>° · swell <b data-f="swellH">–</b> m</div>
+    </div>
+  </div>
+  <div class="ages">Weather <span data-age-of="weather"></span> · Sea <span data-age-of="marine"></span> · Radar <span data-age-of="radar"></span></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/cams.js"></script>
+<script src="js/widgets.js"></script>
+<script>
+  SD.W.bindAll();
+  // Rotates through healthy cams every 90 s: moving content is also the best burn-in protection.
+  SD.addCam(document.getElementById('cam'), SD.config.cams, { rotateMs: (+new URLSearchParams(location.search).get('rotate') || 90) * 1000 });
+  SD.W.radarMap(document.getElementById('map'), { zoom: 7, labelEl: document.getElementById('frameTime'), dark: true });
+  SD.boot({ sources: ['weather', 'inland', 'marine', 'radar'] });
+  SD.W.healthPanel();
+</script>
+</body>
+</html>

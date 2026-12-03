@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maroubra Dashboard</title>
+<style>
+  :root { --bg: #eef2f5; --card: #fff; --text: #0e1a24; --text-2: #4b5b68; --accent: #1b64be; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0b0d0f; --card: #15191d; --text: #e6eaee; --text-2: #9aa5ae; --accent: #5b9be0; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem 3rem; }
+  h1 { font-size: 2rem; margin: 0 0 0.3rem; }
+  p { color: var(--text-2); line-height: 1.5; margin: 0 0 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+  a.card { display: block; background: var(--card); border-radius: 14px; padding: 1.2rem 1.3rem; color: inherit; text-decoration: none; border: 2px solid transparent; }
+  a.card:hover { border-color: var(--accent); }
+  .card h2 { margin: 0 0 0.4rem; font-size: 1.3rem; }
+  .card .tag { color: var(--accent); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.05em; text-transform: uppercase; }
+  code { background: var(--card); padding: 0.1rem 0.35rem; border-radius: 5px; }
+  ul { color: var(--text-2); line-height: 1.6; padding-left: 1.2rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Maroubra kitchen dashboard</h1>
+  <p>Three layouts using the same data and the same reliability engine. Open one full-screen on the device you're testing.</p>
+  <div class="grid">
+    <a class="card" href="a.html"><div class="tag">Version A</div><h2>Cam Hero</h2><p>Large live beach cam, with the numbers in a column beside it. Wind forecast and radar are underneath.</p></a>
+    <a class="card" href="b.html"><div class="tag">Version B</div><h2>Data Wall</h2><p>Four huge numbers (temp, wind, UV, sea) across the top, wind and tide charts in the middle, two cams and radar at the bottom. Easiest to read from across the room.</p></a>
+    <a class="card" href="c.html"><div class="tag">Version C</div><h2>Ambient</h2><p>A full-screen cam that rotates beaches every 90 s, with a big clock and four readings overlaid and a small radar inset. Looks like a picture frame and is the gentlest on burn-in.</p></a>
+  </div>
+  <h2 style="margin-top:2rem;font-size:1.2rem">URL options</h2>
+  <ul>
+    <li><code>?theme=night</code> or <code>?theme=day</code> forces a theme. The default is <code>auto</code>, which goes dark after sunset.</li>
+    <li><code>?cams=maroubra_south,coogee_beach</code> sets cam preference and fallback order.</li>
+    <li><code>?rotate=60</code> sets the seconds per cam in Version C.</li>
+    <li><code>?debug</code> shows the health panel: source ages, failures, cam state and reloads.</li>
+    <li><code>?reload=04:00</code> sets the nightly self-reload time.</li>
+  </ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,156 @@
+/* Sun Dashboard: shared tokens and components.
+   Day = light, high contrast (a bright kitchen washes out dark screens).
+   Night = near-black, dimmed text, dimmed cams (less glow, less burn-in). */
+:root {
+  color-scheme: light;
+  --bg: #eef2f5;
+  --surface: #ffffff;
+  --surface-2: #f4f7f9;
+  --line: #d9e0e6;
+  --text: #0e1a24;
+  --text-2: #4b5b68;
+  --text-3: #74838f;
+  --accent: #1b64be;       /* single data hue: wind bars, tide line */
+  --accent-soft: rgba(27, 100, 190, 0.14);
+  --strong: #c2410c;       /* strong wind >= 30 km/h */
+  --ok: #0a7d32;
+  --warn: #b25e00;
+  --bad: #c62828;
+  --cam-dim: 1;
+  --radius: 14px;
+  --gap: 0.6rem;
+  --shift-x: 0px; --shift-y: 0px;
+  /* UV: WHO/ARPANSA category colours (domain convention, always shown with a text label) */
+  --uv-low: #3ea72d; --uv-mod: #f2c500; --uv-high: #f18b00; --uv-vhigh: #e53210; --uv-ext: #8e3fb5;
+  font-size: min(1.45vw, 2.45vh);
+}
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0b0d0f;
+  --surface-2: #111417;
+  --line: #1d2227;
+  --text: #a9b1b8;
+  --text-2: #6c757d;
+  --text-3: #4c545b;
+  --accent: #2f6fb3;
+  --accent-soft: rgba(47, 111, 179, 0.16);
+  --strong: #b0532a;
+  --ok: #3f8f55;
+  --warn: #b07a2a;
+  --bad: #b04545;
+  --cam-dim: 0.55;
+  --uv-low: #2f6e27; --uv-mod: #8a7410; --uv-high: #8f5a14; --uv-vhigh: #8a3020; --uv-ext: #5b3a78;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+body {
+  color: var(--text);
+  font-family: "Inter", "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  transform: translate(var(--shift-x), var(--shift-y));
+  transition: background-color 2s, color 2s;
+  -webkit-font-smoothing: antialiased;
+  cursor: none;
+  user-select: none;
+}
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 0.8rem 1rem;
+  position: relative;
+  overflow: hidden;
+  min-width: 0; min-height: 0;
+}
+:root[data-theme="night"] .card { border: 1px solid var(--line); }
+.label {
+  font-size: 0.95rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2);
+  display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;
+}
+.sub { color: var(--text-2); font-size: 1rem; }
+.muted { color: var(--text-3); }
+.big { font-size: 4.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.mid { font-size: 2.4rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; }
+.unit { font-size: 0.45em; font-weight: 600; color: var(--text-2); margin-left: 0.08em; letter-spacing: 0; }
+.ico { width: 1.2em; height: 1.2em; flex: none; vertical-align: -0.2em; }
+.ico.arrow { width: 1em; height: 1em; }
+
+/* "updated 3 min ago" line */
+.age { font-size: 0.8rem; color: var(--text-3); white-space: nowrap; }
+.age::before { content: "⟳ "; }
+
+/* Staleness: values fade, a badge says so. Never silently show old numbers as current. */
+[data-stale-of] { transition: opacity 1s; }
+[data-stale-of].stale .val, [data-stale-of].stale .chart { opacity: 0.5; }
+[data-stale-of].very-stale .val, [data-stale-of].very-stale .chart { opacity: 0.25; }
+[data-stale-of].stale::after, [data-stale-of].very-stale::after, [data-stale-of].no-data::after {
+  position: absolute; top: 0.6rem; right: 0.7rem; z-index: 5;
+  font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; padding: 0.15rem 0.45rem; border-radius: 6px; color: #fff;
+}
+[data-stale-of].stale::after { content: "STALE"; background: var(--warn); }
+[data-stale-of].very-stale::after { content: "OLD DATA"; background: var(--bad); }
+[data-stale-of].no-data::after { content: "WAITING FOR DATA"; background: var(--text-3); }
+[data-stale-of].no-data.optional { display: none; }
+
+/* Wind relation chip */
+.chip { display: inline-block; font-size: 0.85rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 99px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.chip.offshore { background: rgba(10, 125, 50, 0.14); color: var(--ok); }
+.chip.onshore { background: rgba(178, 94, 0, 0.14); color: var(--warn); }
+
+/* UV */
+.uv-low { fill: var(--uv-low); --c: var(--uv-low); }
+.uv-mod { fill: var(--uv-mod); --c: var(--uv-mod); }
+.uv-high { fill: var(--uv-high); --c: var(--uv-high); }
+.uv-vhigh { fill: var(--uv-vhigh); --c: var(--uv-vhigh); }
+.uv-ext { fill: var(--uv-ext); --c: var(--uv-ext); }
+.uv-badge { display: inline-flex; align-items: center; gap: 0.35em; }
+.uv-badge::before { content: ""; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--c, var(--text-3)); }
+.uv-chart rect.past { opacity: 0.35; }
+
+/* Charts */
+.chart { width: 100%; height: 100%; display: block; overflow: visible; }
+.chart text { font-family: inherit; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { fill: var(--text-3); font-size: 13px; }
+.chart .unit { fill: var(--text-3); font-size: 12px; }
+.chart .bar { fill: var(--accent); }
+.chart .bar.strong { fill: var(--strong); }
+.chart .gust { stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; }
+.chart .dir { fill: var(--text-2); }
+.chart .now { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.tide-line { fill: none; stroke: var(--accent); stroke-width: 3; }
+.tide-area { fill: var(--accent-soft); }
+.tide-pt { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+.tide-lbl { fill: var(--text); font-size: 15px; font-weight: 650; }
+
+/* Cams: two stacked images that cross-fade */
+.cam { background: #000; padding: 0; }
+.cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; filter: brightness(var(--cam-dim)); }
+.cam img.on { opacity: 1; }
+.cam .cam-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem;
+  padding: 2.2rem 0.9rem 0.6rem; background: linear-gradient(transparent, rgba(0,0,0,0.72)); color: #fff;
+}
+.cam .cam-name { font-size: 1.35rem; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+.cam-status { font-size: 0.9rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 6px; background: rgba(0,0,0,0.45); white-space: nowrap; }
+.cam-status.ok::before { content: "● "; color: #4ade80; }
+.cam-status.warn { background: #b25e00; }
+.cam-status.bad { background: #c62828; }
+.cam.cam-down img.on { opacity: 0.35; filter: grayscale(1) brightness(var(--cam-dim)); }
+
+/* Radar */
+.radar { padding: 0; }
+.radar .map { position: absolute; inset: 0; background: var(--surface-2); }
+.radar .overlay { position: absolute; left: 0.7rem; top: 0.6rem; z-index: 500; display: flex; gap: 0.5rem; align-items: center; }
+.radar .frame-time { font-size: 1rem; font-weight: 700; background: var(--surface); color: var(--text); padding: 0.2rem 0.55rem; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+.radar .frame-time:not(.latest) { color: var(--text-2); }
+.radar .age { background: var(--surface); padding: 0.2rem 0.5rem; border-radius: 8px; }
+.leaflet-container { background: var(--surface-2) !important; font: inherit !important; }
+.leaflet-control-attribution { font-size: 9px !important; opacity: 0.7; }
+:root[data-theme="night"] .leaflet-tile-pane { filter: brightness(0.7); }
+.radar-missing { display: grid; place-items: center; height: 100%; color: var(--text-3); }
+
+/* Debug / health panel (?debug) */
+#health { position: fixed; right: 0.5rem; bottom: 0.5rem; z-index: 9999; background: rgba(0,0,0,0.8); color: #ddd; font: 11px/1.35 ui-monospace, monospace; padding: 0.5rem 0.7rem; border-radius: 8px; max-width: 46ch; white-space: pre-wrap; }

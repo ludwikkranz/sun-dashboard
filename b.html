@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="refresh" content="90000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Maroubra · Data Wall</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="css/base.css">
+<style>
+  .wall {
+    height: 100vh; height: 100dvh; padding: var(--gap); display: grid; gap: var(--gap);
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: auto 1.05fr 1fr 1.2fr;
+    grid-template-areas:
+      "top top top top"
+      "temp wind uv sea"
+      "windfc windfc tide tide"
+      "cam1 cam2 radar radar";
+  }
+  .top { grid-area: top; display: flex; align-items: baseline; gap: 1.4rem; padding: 0.1rem 0.4rem; }
+  .top .clock { font-size: 2.3rem; font-weight: 750; letter-spacing: -0.02em; }
+  .top .date { font-size: 1.25rem; color: var(--text-2); }
+  .top .sun { margin-left: auto; display: flex; gap: 1.2rem; font-size: 1.2rem; color: var(--text-2); align-items: center; }
+  .top .sun b { color: var(--text); }
+  .top .sun .ico { width: 1.5em; height: 1.5em; }
+
+  .tile { display: flex; flex-direction: column; justify-content: space-between; }
+  .tile .hero { font-size: 4.3rem; font-weight: 750; letter-spacing: -0.035em; line-height: 0.95; display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
+  .tile .hero .unit { font-size: 0.38em; }
+  .tile .hero .ico { width: 0.72em; height: 0.72em; color: var(--text-2); }
+  .tile .hero .arrow { color: var(--accent); width: 0.62em; height: 0.62em; }
+  .tile .line { font-size: 1.15rem; color: var(--text-2); line-height: 1.3; }
+  .tile .line b { color: var(--text); }
+  .tile .cond { font-size: 1.3rem; font-weight: 650; }
+  .t-temp { grid-area: temp; } .t-wind { grid-area: wind; } .t-uv { grid-area: uv; } .t-sea { grid-area: sea; }
+  .uvc { color: var(--c); }
+  :root[data-theme="day"] .uv-mod.uvc { color: #8a6d00; }
+
+  .fc-card { display: flex; flex-direction: column; }
+  .fc-card .chart-wrap { flex: 1; min-height: 0; margin-top: 0.3rem; }
+  .windfc { grid-area: windfc; } .tide { grid-area: tide; }
+  .cam1 { grid-area: cam1; } .cam2 { grid-area: cam2; } .radar { grid-area: radar; }
+  .cam .cam-name { font-size: 1.1rem; }
+  .cam .cam-bar { padding: 1.6rem 0.7rem 0.5rem; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+  .legend { font-size: 0.8rem; color: var(--text-2); display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+  .legend .sw { width: 0.7rem; height: 0.7rem; border-radius: 2px; background: var(--accent); display: inline-block; margin-left: 0.3rem; }
+  .legend .sw.strong { background: var(--strong); }
+  .legend .gl { width: 0.8rem; height: 2px; background: var(--text-2); display: inline-block; margin-left: 0.3rem; }
+</style>
+</head>
+<body>
+<main class="wall">
+  <header class="top">
+    <span class="clock" data-f="clock">--:--</span>
+    <span class="date" data-f="date"></span>
+    <span class="sun"></span>
+  </header>
+
+  <section class="card tile t-temp" data-stale-of="weather">
+    <div class="head"><span class="label">Beach</span><span class="age" data-age-of="weather"></span></div>
+    <div class="hero val"><span data-h="condIcon"></span><span><span data-f="temp">–</span><span class="unit">°</span></span></div>
+    <div class="val"><div class="cond" data-f="cond"></div><div class="line">Max <b data-f="todayMax">–</b>° · inland <b data-f="inlandTemp">–</b>°</div></div>
+  </section>
+
+  <section class="card tile t-wind" data-stale-of="weather">
+    <div class="head"><span class="label">Wind</span><span class="chip" data-c="windRel" data-f="windRel"></span></div>
+    <div class="hero val"><span data-h="windArrow"></span><span><span data-f="wind">–</span><span class="unit">km/h</span></span></div>
+    <div class="line val"><b data-f="windDir"></b> · gusts <b data-f="gust">–</b> · <b data-f="windKn">–</b> kn</div>
+  </section>
+
+  <section class="card tile t-uv" data-stale-of="weather">
+    <div class="head"><span class="label">UV</span><span class="uvc" data-c="uvMaxCat" style="font-weight:700">max <span data-f="uvMax"></span></span></div>
+    <div class="hero val"><span class="uvc" data-c="uvCat" data-f="uv">–</span><span class="uvc" data-c="uvCat" style="font-size:1.5rem;font-weight:700;letter-spacing:0" data-f="uvCat"></span></div>
+    <div class="line val">Protect <b data-f="uvWindowShort"></b></div>
+  </section>
+
+  <section class="card tile t-sea" data-stale-of="marine">
+    <div class="head"><span class="label">Sea</span><span class="age" data-age-of="marine"></span></div>
+    <div class="hero val"><span><span data-f="sst">–</span><span class="unit">°C</span></span></div>
+    <div class="line val">Swell <b data-f="swellH">–</b> m · <b data-f="swellP">–</b> s <b data-f="swellDir"></b></div>
+  </section>
+
+  <section class="card fc-card windfc" data-stale-of="weather">
+    <div class="head"><span class="label">Wind · next 24 h</span><span class="legend"><i class="sw"></i>mean <i class="sw strong"></i>≥30 <i class="gl"></i>gust</span></div>
+    <div class="chart-wrap" data-h="windChart"></div>
+  </section>
+
+  <section class="card fc-card tide" data-stale-of="marine">
+    <div class="head"><span class="label">Tide · <span data-f="tideTrend"></span></span><span class="line"><b data-f="tideNext1"></b> <span data-f="tideNext1In"></span></span></div>
+    <div class="chart-wrap" data-h="tideChart"></div>
+  </section>
+
+  <section class="card cam cam1" id="cam1">
+    <img class="cam-a" alt=""><img class="cam-b" alt="">
+    <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status></span></div>
+  </section>
+  <section class="card cam cam2" id="cam2">
+    <img class="cam-a" alt=""><img class="cam-b" alt="">
+    <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status></span></div>
+  </section>
+
+  <section class="card radar" data-stale-of="radar">
+    <div class="map" id="map"></div>
+    <div class="overlay"><span class="frame-time" id="frameTime">Radar</span><span class="age" data-age-of="radar"></span></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/cams.js"></script>
+<script src="js/widgets.js"></script>
+<script>
+  document.querySelector('.top .sun').innerHTML =
+    SD.W.icon('sunrise') + '<span><b data-f="sunrise">–</b></span>' + SD.W.icon('sunset') + '<span><b data-f="sunset">–</b></span>' +
+    '<span>Rain today <b data-f="rainChance">–</b>%</span>';
+  SD.W.bindAll();
+  // Two feeds: left prefers Maroubra North, right Maroubra South. Each falls back through the rest.
+  const all = SD.config.cams;
+  const second = all.includes('maroubra_south') ? ['maroubra_south', ...all.filter((c) => c !== 'maroubra_south')] : all.slice(1).concat(all[0]);
+  SD.addCam(document.getElementById('cam1'), all);
+  SD.addCam(document.getElementById('cam2'), second);
+  SD.W.radarMap(document.getElementById('map'), { zoom: 8, labelEl: document.getElementById('frameTime') });
+  SD.boot({ sources: ['weather', 'inland', 'marine', 'radar'] });
+  SD.W.healthPanel();
+</script>
+</body>
+</html>
