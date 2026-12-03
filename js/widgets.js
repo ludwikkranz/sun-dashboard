@@ -37,7 +37,7 @@
     return W.icon(map[k] || 'cloud', cls);
   };
   // Arrow pointing where the wind is GOING (from + 180), the convention on most wind maps.
-  W.windArrow = (fromDeg, cls = '') => `<svg class="ico arrow ${cls}" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(${(fromDeg + 180) % 360} 12 12)"><path d="M12 3 18 19 12 15.5 6 19z" fill="currentColor"/></g></svg>`;
+  W.windArrow = (fromDeg, cls = '') => `<svg class="ico arrow ${cls}" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(${(fromDeg + 180) % 360} 12 12)"><path d="M12 1.5 19.5 10 H14.6 V22.5 H9.4 V10 H4.5 Z" fill="currentColor"/></g></svg>`;
 
   // ---------------------------------------------------------------- wind chart (next N hours)
   // Bars = mean wind, tick above = gust, arrows under the bars every 2-3 h. One series, one colour.

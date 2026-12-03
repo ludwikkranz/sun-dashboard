@@ -6,7 +6,7 @@ A static web page that runs 24/7 on a screen in the kitchen. It shows live beach
 |---|---|---|
 | [`a.html`](a.html) | **Cam Hero**: big live cam with a column of numbers beside it, plus a wind forecast and radar | When the beach view is the point |
 | [`b.html`](b.html) | **Data Wall**: four huge numbers, wind and tide charts, two cams, radar | Reading from across the room |
-| [`c.html`](c.html) | **Ambient**: full-screen rotating cam with a clock and four readings overlaid | Looking nice, with the least burn-in |
+| [`c.html`](c.html) | **Ambient** ⭐ (owner's pick): Maroubra North and South fill the screen, with a clock, beach temp, wind in **knots** with a direction arrow, UV and sea overlaid. `?view=split` (default) shows the cams side by side; `?view=swipe` shows one at a time, switched by swiping, tapping the dots or the arrow keys | The everyday screen |
 
 `index.html` links to all three. Screenshots are in `docs/screenshots/`.
 
@@ -16,7 +16,15 @@ A static web page that runs 24/7 on a screen in the kitchen. It shows live beach
 python3 -m http.server 8000     # then open http://localhost:8000/
 ```
 
-URL options are `?theme=day|night|auto`, `?cams=maroubra_north,maroubra_south,...`, `?rotate=90` (Version C), `?reload=03:30` and `?debug` (health panel).
+URL options are `?theme=day|night|auto`, `?reload=03:30` and `?debug` (health panel). For A and B there's also `?cams=maroubra_north,maroubra_south,...`. Version C has these:
+- `?view=split|swipe` switches between side by side and one cam at a time.
+- `?rotate=60` makes swipe view flip cams by itself every N seconds. It's off by default.
+- `?cams=coogee_beach,malabar_beach` sets the backup beaches.
+
+In swipe view:
+- The cam you pick is remembered across reloads.
+- If the cam on screen dies, it switches to the other Maroubra cam by itself.
+- In split view, a dead cam is replaced by a backup beach labelled "(backup)", never by a duplicate of the other Maroubra cam.
 
 ## Data sources (verified 3 Dec 2026)
 

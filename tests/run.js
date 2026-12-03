@@ -237,6 +237,55 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     await ctx.close();
   });
 
+  console.log('\n3b. Version C: two Maroubra cams, split and swipe');
+  await check('C split: both Maroubra cams shown; a dead one is backed up by another beach, not duplicated', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const labels = await page.$$eval('[data-cam-label]', (els) => els.map((e) => e.textContent));
+    assert(labels.join() === 'Maroubra North,Maroubra South', 'labels: ' + labels);
+    world.camDown.maroubra_north = true;
+    await advance(page, world, 3 * 60e3, 5e3);
+    const l2 = await page.$$eval('[data-cam-label]', (els) => els.map((e) => e.textContent));
+    assert(!l2[0].includes('Maroubra') && l2[0].includes('backup') && l2[1] === 'Maroubra South', 'labels: ' + l2);
+    await ctx.close();
+  });
+
+  await check('C swipe: drag switches cams, choice survives a reload', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world, query: '&view=swipe' });
+    const pos = () => page.$eval('#track', (e) => e.style.transform);
+    assert((await pos()) === 'translateX(0%)', 'not starting on North: ' + (await pos()));
+    await page.mouse.move(900, 400); await page.mouse.down(); await page.mouse.move(500, 400, { steps: 5 }); await page.mouse.up();
+    assert((await pos()) === 'translateX(-50%)', 'swipe left did not move to South: ' + (await pos()));
+    await page.mouse.move(600, 400); await page.mouse.down(); await page.mouse.move(580, 400); await page.mouse.up();
+    assert((await pos()) === 'translateX(-50%)', 'a 20px nudge should not switch: ' + (await pos()));
+    await page.reload(); await advance(page, world, 2000, 500);
+    assert((await pos()) === 'translateX(-50%)', 'choice lost after reload');
+    await page.keyboard.press('ArrowRight');
+    assert((await pos()) === 'translateX(0%)', 'arrow key did not wrap back to North');
+    await ctx.close();
+  });
+
+  await check('C swipe: if the cam on screen dies, it switches to the working Maroubra cam', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world, query: '&view=swipe' });
+    world.camDown.maroubra_north = true;
+    await advance(page, world, 3 * 60e3, 5e3);
+    const pos = await page.$eval('#track', (e) => e.style.transform);
+    assert(pos === 'translateX(-50%)', 'did not switch to South: ' + pos);
+    await ctx.close();
+  });
+
+  await check('C shows wind in knots with a direction arrow', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const r = await page.evaluate(() => ({ kn: document.querySelector('[data-f="windKn"]').textContent, unit: document.querySelector('[data-f="windKn"]').nextElementSibling.textContent, arrow: !!document.querySelector('.wind-arrow svg g[transform^="rotate"]'), tide: !!document.querySelector('[data-f^="tide"]') }));
+    const w = JSON.parse(fs.readFileSync(path.join(FIX, 'weather.json'))).current.wind_speed_10m;
+    assert(+r.kn === Math.round(w / 1.852) && r.unit === 'kn', JSON.stringify(r) + ' expected ' + Math.round(w / 1.852));
+    assert(r.arrow && !r.tide, JSON.stringify(r));
+    await ctx.close();
+  });
+
   console.log('\n4. Long uptime');
   await check('12 h simulated run: memory-relevant counters stay flat', async () => {
     const world = makeWorld();

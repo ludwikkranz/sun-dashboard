@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="refresh" content="90000">
+<meta http-equiv="refresh" content="90000"><!-- last-resort reload after 25 h if JS has died entirely -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
@@ -12,51 +12,85 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="css/base.css">
 <style>
-  /* Picture-frame layout: the cam fills the screen, readings sit on a dark gradient. White text in both themes. */
-  body { background: #000; }
-  .cam.full { position: fixed; inset: 0; border-radius: 0; }
-  .cam.full .cam-bar { top: 0; bottom: auto; padding: 0.8rem 1.1rem 2.5rem; background: linear-gradient(rgba(0,0,0,0.55), transparent); align-items: flex-start; }
-  .cam.full .cam-name { font-size: 1.5rem; }
-  .shade { position: fixed; left: 0; right: 0; bottom: 0; height: 62%; background: linear-gradient(transparent, rgba(0,0,0,0.55) 30%, rgba(0,0,0,0.85)); pointer-events: none; }
+  /* Picture-frame layout: Maroubra North + South fill the screen, readings sit on a dark gradient.
+     ?view=split  both cams side by side (default)
+     ?view=swipe  one cam at a time; swipe / tap the dots / arrow keys to switch */
+  body { background: #000; cursor: default; }
+  .stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+  .stage img { -webkit-user-drag: none; pointer-events: none; }
+  .track { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: #000; }
+  .panel { border-radius: 0; height: 100%; }
+  .stage[data-view="swipe"] .track { width: 200%; right: auto; gap: 0; transition: transform 0.55s cubic-bezier(.2,.8,.2,1); }
+  .stage[data-view="swipe"] .track.dragging { transition: none; }
+  /* In split view each half is narrower than the 16:9 image: keep the middle of the beach (where the surf is) */
+  .stage[data-view="split"] #camN img { object-position: 62% 50%; }
+  .stage[data-view="split"] #camS img { object-position: 40% 50%; }
+
+  /* Cam name + live status, sitting just above the readings, one per panel */
+  .panel .cam-bar { top: auto; bottom: 12.2rem; left: 0; right: auto; padding: 0 1.6rem; background: none; justify-content: flex-start; gap: 0.7rem; align-items: center; }
+  .panel .cam-name { font-size: 1.35rem; }
+  .stage[data-view="split"] #camS .cam-bar { padding-left: 1.2rem; }
+
+  .dots { position: fixed; left: 50%; transform: translateX(-50%); bottom: 11.4rem; z-index: 6; display: none; gap: 0.7rem; }
+  .stage[data-view="swipe"] ~ .dots { display: flex; }
+  .dots button { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 0; padding: 0; background: rgba(255,255,255,0.4); cursor: pointer; }
+  .dots button.on { background: #fff; }
+  .dots button::after { content: ""; position: absolute; inset: -1rem; } /* bigger hit target */
+  .dots button { position: relative; }
+
+  .shade { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(transparent, rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.85)); pointer-events: none; }
+  .shade.top { top: 0; bottom: auto; height: 38%; background: linear-gradient(rgba(0,0,0,0.45), transparent); }
   :root[data-theme="night"] .shade { height: 100%; background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.6) 45%, rgba(0,0,0,0.92)); }
-  .hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 1rem 1.6rem 1.2rem; color: #fff; }
+
+  .clockbox { position: fixed; left: 1.6rem; top: 2.4rem; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.55); pointer-events: none; }
+  .clockbox .clock { font-size: 7rem; font-weight: 700; letter-spacing: -0.045em; line-height: 0.9; }
+  .clockbox .date { font-size: 1.5rem; margin-top: 0.3rem; }
+  :root[data-theme="night"] .clockbox { color: #b9c0c6; }
+
+  .hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 1rem 1.6rem 1.1rem; color: #fff; pointer-events: none; }
   :root[data-theme="night"] .hud { color: #b9c0c6; }
   .hud .label { color: rgba(255,255,255,0.75); }
   :root[data-theme="night"] .hud .label { color: #7b848c; }
-  .clockbox { position: fixed; left: 1.6rem; top: 2.6rem; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.55); }
-  :root[data-theme="night"] .clockbox { color: #b9c0c6; }
-  .clockbox .clock { font-size: 7.5rem; font-weight: 700; letter-spacing: -0.045em; line-height: 0.9; }
-  .clockbox .date { font-size: 1.55rem; margin-top: 0.3rem; }
-  .clockbox .stamp { font-size: 0.85rem; margin-top: 0.6rem; opacity: 0.8; }
-  .clockbox .stamp span { margin-right: 1rem; }
-  .readings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem 1.4rem; }
-  .rd { position: relative; border-left: 3px solid rgba(255,255,255,0.35); padding-left: 0.8rem; }
-  .rd .v { font-size: 3.4rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin: 0.25rem 0 0.2rem; white-space: nowrap; display: flex; align-items: center; gap: 0.4rem; }
+  .readings { display: grid; grid-template-columns: 1fr 1.35fr 1fr 1fr; gap: 0.4rem 1.4rem; }
+  .rd { position: relative; border-left: 3px solid rgba(255,255,255,0.35); padding-left: 0.8rem; min-width: 0; }
+  .rd .v { font-size: 3.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin: 0.25rem 0 0.2rem; white-space: nowrap; display: flex; align-items: center; gap: 0.45rem; }
   .rd .v .unit { color: inherit; opacity: 0.7; }
-  .rd .v .ico { width: 0.8em; height: 0.8em; }
-  .rd .s { font-size: 1.05rem; opacity: 0.85; line-height: 1.3; white-space: nowrap; }
+  .rd .s { font-size: 1.1rem; opacity: 0.88; line-height: 1.3; white-space: nowrap; }
   .rd.uv { border-left-color: var(--c, rgba(255,255,255,0.35)); }
-  .rd[data-stale-of]::after { top: -1.6rem; right: auto; left: 0.8rem; }
-  .ages { margin-top: 0.7rem; font-size: 0.8rem; opacity: 0.6; }
+  .rd[data-stale-of]::after { top: -1.6rem; right: auto; left: 0.8rem; white-space: nowrap; }
+  /* Wind: big arrow pointing the way the wind blows, plus the compass point it comes from */
+  .wind-arrow { width: 3.4rem; height: 3.4rem; flex: none; display: grid; place-items: center; border: 2px solid rgba(255,255,255,0.5); border-radius: 50%; }
+  .wind-arrow .ico { width: 2.3rem; height: 2.3rem; }
+  .wind-from { font-size: 0.5em; font-weight: 700; opacity: 0.9; margin-left: 0.15rem; }
   .chip.dark { background: rgba(255,255,255,0.16); color: inherit; }
-  .chip.dark.offshore { background: rgba(74, 222, 128, 0.25); }
-  .chip.dark.onshore { background: rgba(251, 146, 60, 0.3); }
-  /* Small radar inset, top right */
-  .radar.inset { position: fixed; top: 0.9rem; right: 0.9rem; width: 26vw; height: 30vh; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
+  .chip.dark.offshore { background: rgba(74, 222, 128, 0.28); }
+  .chip.dark.onshore { background: rgba(251, 146, 60, 0.32); }
+  .ages { margin-top: 0.6rem; font-size: 0.8rem; opacity: 0.6; }
+
+  .radar.inset { position: fixed; top: 0.9rem; right: 0.9rem; width: 24vw; height: 28vh; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
   .radar.inset .frame-time { font-size: 0.85rem; }
   .radar.inset .leaflet-control-attribution { display: none; }
   .radar.inset .attr { position: absolute; right: 0.4rem; bottom: 0.25rem; z-index: 500; font-size: 8px; color: var(--text-3); }
-  .cam.full .cam-bar { justify-content: flex-start; gap: 1rem; padding-left: 1.6rem; padding-top: 0.5rem; }
-  .cam.full .cam-name { position: fixed; left: 1.6rem; top: 13.6rem; font-size: 1.3rem; }
-  [data-stale-of]::after { white-space: nowrap; }
 </style>
 </head>
 <body>
-<section class="card cam full" id="cam">
-  <img class="cam-a" alt=""><img class="cam-b" alt="">
-  <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status style="position:fixed;left:1.6rem;top:15.6rem"></span></div>
-</section>
-<div class="shade"></div>
+<div class="stage" id="stage" data-view="split">
+  <div class="track" id="track">
+    <section class="card cam panel" id="camN">
+      <img class="cam-a" alt=""><img class="cam-b" alt="">
+      <div class="shade top"></div><div class="shade"></div>
+      <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status></span></div>
+    </section>
+    <section class="card cam panel" id="camS">
+      <img class="cam-a" alt=""><img class="cam-b" alt="">
+      <div class="shade top"></div><div class="shade"></div>
+      <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status></span></div>
+    </section>
+  </div>
+</div>
+<div class="dots" id="dots"><button aria-label="Maroubra North"></button><button aria-label="Maroubra South"></button></div>
+
+<div class="clockbox"><div class="clock" data-f="clock">--:--</div><div class="date" data-f="date"></div></div>
 
 <section class="card radar inset" data-stale-of="radar">
   <div class="map" id="map"></div>
@@ -64,7 +98,6 @@
   <div class="attr">© Esri · RainViewer</div>
 </section>
 
-<div class="clockbox"><div class="clock" data-f="clock">--:--</div><div class="date" data-f="date"></div></div>
 <div class="hud">
   <div class="readings">
     <div class="rd" data-stale-of="weather">
@@ -74,18 +107,18 @@
     </div>
     <div class="rd" data-stale-of="weather">
       <div class="label">Wind <span class="chip dark" data-c="windRel" data-f="windRel"></span></div>
-      <div class="v val"><span data-h="windArrow"></span><span data-f="wind">–</span><span class="unit">km/h</span></div>
-      <div class="s val"><b data-f="windDir"></b> · gusts <b data-f="gust">–</b></div>
-    </div>
-    <div class="rd" data-stale-of="marine">
-      <div class="label">Tide · <span data-f="tideTrend"></span></div>
-      <div class="v val" style="font-size:2.6rem" data-f="tideNext1Time">–</div>
-      <div class="s val"><span data-f="tideNext1Type"></span> <span data-f="tideNext1In"></span></div>
+      <div class="v val"><span class="wind-arrow" data-h="windArrow"></span><span data-f="windKn">–</span><span class="unit">kn</span><span class="wind-from" data-f="windDir"></span></div>
+      <div class="s val">Gusts <b data-f="gustKn">–</b> kn</div>
     </div>
     <div class="rd uv" data-c="uvCat" data-stale-of="weather">
-      <div class="label">UV · sea</div>
+      <div class="label">UV</div>
       <div class="v val"><span data-f="uv">–</span><span class="unit" style="font-size:.4em" data-f="uvCat"></span></div>
-      <div class="s val">Water <b data-f="sst">–</b>° · swell <b data-f="swellH">–</b> m</div>
+      <div class="s val">Max <b data-f="uvMax">–</b> · <span data-f="uvWindowShort"></span></div>
+    </div>
+    <div class="rd" data-stale-of="marine">
+      <div class="label">Sea</div>
+      <div class="v val"><span data-f="sst">–</span><span class="unit">°</span></div>
+      <div class="s val">Swell <b data-f="swellH">–</b> m · <b data-f="swellP">–</b> s</div>
     </div>
   </div>
   <div class="ages">Weather <span data-age-of="weather"></span> · Sea <span data-age-of="marine"></span> · Radar <span data-age-of="radar"></span></div>
@@ -95,12 +128,67 @@
 <script src="js/cams.js"></script>
 <script src="js/widgets.js"></script>
 <script>
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const view = qs.get('view') === 'swipe' ? 'swipe' : 'split';
+  const stage = document.getElementById('stage'), track = document.getElementById('track');
+  stage.dataset.view = view;
+
   SD.W.bindAll();
-  // Rotates through healthy cams every 90 s: moving content is also the best burn-in protection.
-  SD.addCam(document.getElementById('cam'), SD.config.cams, { rotateMs: (+new URLSearchParams(location.search).get('rotate') || 90) * 1000 });
+  // Each panel has its own cam plus backups (never the other Maroubra cam, so the two panels don't duplicate).
+  const extras = SD.config.cams.filter((c) => !/^maroubra_(north|south)$/.test(c));
+  const feeds = [
+    SD.addCam(document.getElementById('camN'), ['maroubra_north', ...extras]),
+    SD.addCam(document.getElementById('camS'), ['maroubra_south', ...extras]),
+  ];
+
+  // ---------------------------------------------------------------- swipe view
+  if (view === 'swipe') {
+    let idx = 0, lastTouch = Date.now();
+    const dots = [...document.querySelectorAll('#dots button')];
+    const rotateMs = (+qs.get('rotate') || 0) * 1000; // 0 = stay on the cam you picked
+    function go(i, byUser) {
+      idx = (i + 2) % 2;
+      track.style.transform = `translateX(${-50 * idx}%)`;
+      dots.forEach((d, k) => d.classList.toggle('on', k === idx));
+      if (byUser) lastTouch = Date.now();
+      try { localStorage.setItem('sd:v1:swipeIdx', idx); } catch (e) {}
+    }
+    let saved = 0; try { saved = +localStorage.getItem('sd:v1:swipeIdx') || 0; } catch (e) {}
+    go(saved);
+    dots.forEach((d, k) => d.addEventListener('click', () => go(k, true)));
+    document.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') go(idx - 1, true); if (e.key === 'ArrowRight') go(idx + 1, true); });
+    // pointer swipe (touch or mouse drag)
+    let x0 = null, xLast = null, id = null;
+    stage.addEventListener('dragstart', (e) => e.preventDefault()); // stop native image drag hijacking the gesture
+    stage.addEventListener('pointerdown', (e) => { x0 = xLast = e.clientX; id = e.pointerId; track.classList.add('dragging'); });
+    stage.addEventListener('pointermove', (e) => {
+      if (x0 === null || e.pointerId !== id) return;
+      xLast = e.clientX;
+      track.style.transform = `translateX(calc(${-50 * idx}% + ${(xLast - x0) / 2}px))`;
+    });
+    stage.addEventListener('pointerup', (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0; x0 = null;
+      track.classList.remove('dragging');
+      if (Math.abs(dx) > 60) go(idx + (dx < 0 ? 1 : -1), true); else go(idx);
+    });
+    // Cancelled gesture (browser took over, finger left the screen edge): snap back, never switch.
+    stage.addEventListener('pointercancel', () => { x0 = null; track.classList.remove('dragging'); go(idx); });
+
+    SD.onTick(() => {
+      const shown = feeds[idx], other = feeds[1 - idx];
+      // Your Maroubra cam is down/frozen but the other one is fine: show the working one instead of a backup beach.
+      const primaryOk = (f) => f.healthy(f.list[0]) && f.health[f.list[0]].lastOk > 0;
+      if (!primaryOk(shown) && primaryOk(other)) return go(1 - idx);
+      if (rotateMs && Date.now() - lastTouch > rotateMs) { lastTouch = Date.now(); go(idx + 1); }
+    });
+  }
+
   SD.W.radarMap(document.getElementById('map'), { zoom: 7, labelEl: document.getElementById('frameTime'), dark: true });
   SD.boot({ sources: ['weather', 'inland', 'marine', 'radar'] });
   SD.W.healthPanel();
+})();
 </script>
 </body>
 </html>
