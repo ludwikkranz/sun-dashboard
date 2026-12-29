@@ -1,0 +1,2 @@
+// our current js/nowcast.js on the pilot grid: stdin JSON {n,frames(5 oldest..newest, dBZ 1 km)} -> origins for each lead
+const N=require('../../js/nowcast.js');let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const q=JSON.parse(s);console.log(JSON.stringify(q.map(fr=>{const F=fr.map(f=>Uint8Array.from(f)),m=N.motion(F,128);if(!m)return null;return Array.from({length:12},(_,k)=>{const o=[];for(let y=0;y<=128;y+=8)for(let x=0;x<=128;x+=8)o.push(...N.origin(m,x,y,k+1));return o})})))});

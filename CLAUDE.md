@@ -66,6 +66,7 @@ It can include other nearby beaches too.
 - Surfer marking (owner's idea, tested 29 Dec 2026): **not feasible from the public stills**. A surfer is about 5 px, the same as a whitecap. COCO-SSD on 4x tiles found 2 people in 5 frames; a speck finder flagged 250+ per frame, mostly chop. Retry if the council grants the live video, where people can be told from foam by movement.
 - Rain map after "Now" (session 5): the owner called the model forecast rubbish (rain vanished right after "Now"). It's now radar extrapolation in `js/nowcast.js`: motion from the last 5 pictures, no growth or decay. Don't go back to the Open-Meteo grid.
 - Malabar (owner, session 5): the owner surfs the **left on the reef**, and says it only works when Maroubra is really big and the swell comes from just the right direction. Measured open-sea window from the reef: about 134-156°. The 40% size factor is from a surf guide, so ask after a big south-easterly swell and tune `PREFS.surf.spots`.
+- **Rain forecasting (owner, 29 Dec 2026) is now a main goal:** beat the Bureau for Sydney, 0-2 h ahead. Plan, metric and pilot results are in `research/rain/README.md`. Waiting for the owner's go-ahead on stage 1.
 - Next: the owner tests C on a real screen, then we pick the device.
 
 ## Environment needed for the next session
