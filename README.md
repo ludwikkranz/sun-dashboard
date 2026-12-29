@@ -29,6 +29,8 @@ In swipe view:
 - If the cam on screen dies, it switches to the other Maroubra cam by itself.
 - In split view, a dead cam is replaced by a backup beach labelled "(backup)", never by a duplicate of the other Maroubra cam.
 
+**Preview for a Claude artifact:** `node tools/build-preview.js` records the live page into `dist/preview.html`, a snapshot with the clock frozen and a "Not live" banner. Artifact pages can't request outside hosts, so a **live** dashboard can't run there. Use `dist/maroubra.html` or real hosting for that.
+
 ## Data sources (verified 3 Dec 2026)
 
 | What | Source | Key? | CORS | Refresh | Notes |
