@@ -11,12 +11,15 @@
     surf: {
       // facing: where the beach looks. offshore: middle of the 90 degree band of winds that blow out to sea there.
       // swell: degrees off "facing" -> share of the swell that gets in. size: wave size compared with Maroubra.
+      // strict: a swell from the wrong direction also costs points, however big it is.
       spots: [
         { name: 'Maroubra', cam: 'maroubra_north', facing: SD.config.beachFacing, offshore: SD.config.beachFacing + 180, size: 1, swell: [[60, 1], [90, 0.75], [120, 0.35], [150, 0.15]] },
-        // Deep, sheltered bay. Surf guides: about 3 ft when Maroubra is 6-10 ft, best in an easterly to south-easterly swell with a south-west wind, over reef.
-        { name: 'Malabar', cam: 'malabar_beach', facing: 125, offshore: 270, size: 0.4, swell: [[50, 1], [75, 0.6], [100, 0.2]], note: 'reef' },
+        // The owner surfs the reef left there: only when Maroubra is really big and the swell lines up with the bay.
+        // From the reef the open sea is visible at about 134-156 degrees, mid-bay 110-160 (OpenStreetMap coastline).
+        // Surf guides: about 3 ft when Maroubra is 6-10 ft, cleanest in a south-west wind.
+        { name: 'Malabar', cam: 'malabar_beach', facing: 145, offshore: 270, size: 0.4, swell: [[12, 1], [30, 0.6], [50, 0.2], [75, 0.05]], strict: true, note: 'reef left' },
       ],
-      malabarMargin: 1, malabarMin: 4, // only suggested when it's decent and clearly better than Maroubra
+      malabarMargin: 1, malabarMin: 4, malabarFrom: 2.2, // suggested when it's decent, clearly better, and Maroubra's waves are at least this big (m)
       face: [[0.2, 0], [0.5, 0.5], [0.8, 1], [1.3, 1], [1.7, 0.35], [2.2, 0]], // wave face in metres -> 0..1
       period: [[3, 0.6], [6, 0.9], [8, 1], [12, 1], [16, 0.6]],               // seconds: short = weak and messy, long = powerful
       wind: {                                                                   // knots -> 0..1, by direction
@@ -66,13 +69,13 @@
     if (o.crowd != null && crowd < 0.85) why.push('busy');
     else if (o.swellP > 13) why.push('powerful');
     if (spot.note) why.push(spot.note);
-    return { spot: spot.name, score: 10 * size * power * wind * crowd, face, why: why.join(', ') };
+    return { spot: spot.name, score: 10 * size * power * wind * crowd * (spot.strict ? curve(spot.swell, angle(o.swellDir, spot.facing)) : 1), face, why: why.join(', ') };
   }
 
   // Maroubra, or Malabar when it's clearly the better pick. o.crowd may be { Maroubra: 0-10, Malabar: 0-10 }.
   function surfPick(o) {
     const p = PREFS.surf, [home, other] = p.spots.map((s) => surf(Object.assign({}, o, { crowd: o.crowd && o.crowd[s.name] }), s));
-    return other && other.score >= p.malabarMin && other.score >= home.score + p.malabarMargin ? other : home;
+    return other && home.face >= p.malabarFrom && other.score >= p.malabarMin && other.score >= home.score + p.malabarMargin ? other : home;
   }
 
   // o: { bay: { wind, gust, dir, code }, umina: { ... } }. Rates every spot and returns the best one.
