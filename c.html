@@ -51,8 +51,8 @@
   .rainwrap { padding: 0 0.8rem 0.8rem; }
   .rainwrap h1 { font-size: 1.45rem; line-height: 2.2rem; height: 2.3rem; margin: 0 0.4rem; font-weight: 700; display: flex; justify-content: space-between; }
   .rainwrap h1 small { font-size: 1.1rem; font-weight: 500; opacity: 0.7; }
-  .radar { position: relative; display: grid; grid-template-columns: 68% 32%; height: min(88vh, 60rem); border-radius: 12px; overflow: hidden; background: #0b0d0f; }
-  .radar .mapbox { position: relative; }
+  .radar { position: relative; border-radius: 12px; overflow: hidden; background: #0b0d0f; }
+  .radar .mapbox { position: relative; height: 76vh; }
   .radar .leaflet-container { background: #d4dadc !important; }
   .rainlayer { transition: opacity 0.3s linear; }
   .frame { position: absolute; z-index: 500; left: 0.8rem; top: 0.8rem; font-size: 1.7rem; font-weight: 700; background: rgba(0,0,0,0.65); padding: 0.3rem 0.8rem; border-radius: 10px; }
@@ -66,16 +66,17 @@
   .line button.minor { flex: 1; }
   .line button.fc { background: rgba(90,170,255,0.28); }
   .line button.on { background: #fff; color: #000; }
-  .rain { padding: 1rem 1.2rem; display: flex; flex-direction: column; min-height: 0; }
-  .rain h2 { margin: 0 0 0.7rem; font-size: 1.45rem; line-height: 1.2; }
-  .rows { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); font-size: 1.2rem; }
-  .row { display: grid; grid-template-columns: 3.4em 1fr 3em; align-items: center; gap: 0.5rem; }
-  .row .t { white-space: nowrap; }
-  .row .bar { height: 60%; max-height: 1.4rem; border-radius: 4px; background: #16202a; position: relative; overflow: hidden; }
-  .row .bar i { position: absolute; inset: 0 auto 0 0; background: #3d9be9; border-radius: 4px; }
-  .row .p { text-align: right; }
-  .row.dry { color: rgba(255,255,255,0.65); }
-  .rain small { margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.65; }
+  .rain { padding: 1.1rem 1.2rem 0.8rem; position: relative; }
+  .rain h2 { margin: 0 0 0.9rem; font-size: 1.7rem; line-height: 1.2; }
+  .chartbox { position: relative; height: 17rem; min-height: 250px; touch-action: pan-y; }
+  .rainchart { display: block; font-size: max(13px, 1rem); }
+  .rainchart text { font-size: inherit; paint-order: stroke; stroke: #0b0d0f; stroke-width: 5px; stroke-linejoin: round; } .rainchart .ttl { fill: #e6eaed; font-weight: 600; } .rainchart .ax { fill: #9aa5ae; } .rainchart .none { fill: #9aa5ae; }
+  .rainchart .val { fill: #fff; font-weight: 700; } .rainchart .grid { stroke: #252b31; } .rainchart .day { stroke: #4b555e; }
+  .rainchart .area { fill: rgba(57,135,229,0.22); } .rainchart .line { fill: none; stroke: #3987e5; stroke-width: 2.5; stroke-linejoin: round; }
+  .rainchart .dot { fill: #3987e5; stroke: #0b0d0f; stroke-width: 2; } .rainchart .bar { fill: #3987e5; } .rainchart .cur line { stroke: #fff; opacity: 0.6; }
+  .tip { position: absolute; top: 0; pointer-events: none; background: #242a30; color: #fff; border-radius: 8px; padding: 0.4rem 0.7rem; font-size: max(13px, 1rem); white-space: nowrap; transform: translateX(-50%); }
+  .tip[hidden] { display: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* ---------- clock + ratings ---------- */
   .side { grid-area: side; display: flex; flex-direction: column; gap: 0.8rem; min-height: 0; }
@@ -137,11 +138,11 @@
     .rd .v { font-size: 3.1rem; } .rd .s { font-size: 1.1rem; }
     .wind-arrow { width: 2.2rem; height: 2.2rem; } .wind-arrow .ico { width: 1.5rem; height: 1.5rem; }
     .rainwrap { padding: 0 0 calc(0.8rem + env(safe-area-inset-bottom, 0px)); } .rainwrap h1 { margin: 0 1.1rem; font-size: 1.25rem; } .rainwrap h1 small { font-size: 0.95rem; }
-    .radar { grid-template-columns: 1fr; grid-template-rows: min(105vw, 62vh) auto; height: auto; border-radius: 0; }
+    .radar { border-radius: 0; } .radar .mapbox { height: min(105vw, 62vh); }
     .frame { font-size: 1.3rem; }
     .key { top: 3.8rem; }
     .ctl { left: 0.4rem; right: 0.4rem; gap: 0.3rem; } .line { padding: 0.3rem; gap: 2px; } .line button { font-size: 0.82rem; } .line button.minor { flex: 0.45; }
-    .rain { padding: 1rem 1.1rem; } .rows { grid-auto-rows: 2.3rem; }
+    .rain { padding: 1rem 0.8rem; } .rain h2 { font-size: 1.35rem; padding: 0 0.3rem; }
   }
   /* phone on its side: wide but very short */
   @media (orientation: landscape) and (min-aspect-ratio: 19/10) { .screen { grid-template-columns: minmax(0, 1fr) 25rem; } .clockbox .clock { font-size: 4.4rem; } .rate { padding: 0.4rem 1rem; gap: 0.2rem; } .rate .v { font-size: 3rem; } }
@@ -203,7 +204,7 @@
       <button class="btn" id="rout" aria-label="Zoom map out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <div class="ctl"><button class="play" id="play"><svg class="a" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><div class="line" id="line"></div></div>
     </div>
-    <div class="rain"><h2>Rain, hour by hour</h2><div class="rows" id="rows"></div><small>Chance of rain each hour. The bar shows how heavy.</small></div>
+    <div class="rain"><h2 id="rainSum"></h2><div class="chartbox" id="rainBox"><div id="rainPlot"></div><div class="tip" id="tip" hidden></div></div><table class="sr" id="rainTable"></table></div>
   </div>
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -343,16 +344,34 @@
   SD.crowd.onChange = ratings;
   ['weather', 'marine', 'kite'].forEach((k) => SD.on(k, ratings));
 
-  // ---------------------------------------------------------------- rain for the rest of the day
-  SD.on('weather', (w) => {
-    const now = Date.now(), txt = SD.rate.rainText(w.hourly, now);
-    SD.W.fill({ rainText: txt });
-    const left = Math.ceil((24 * 60 - SD.localHM(now)) / 60), rows = SD.rate.rainHours(w.hourly, now, Math.min(12, Math.max(8, left)));
-    $('rows').innerHTML = rows.map((r) => {
-      const width = r.mm < 0.05 ? 0 : Math.min(100, 12 + 88 * Math.sqrt(r.mm / 8));
-      return `<div class="row ${SD.rate.wet(r) ? '' : 'dry'}"><span class="t">${r.from <= now ? 'Now' : SD.fmtTimeShort(r.from)}</span><span class="bar"><i style="width:${width}%"></i></span><span class="p">${Math.round(r.prob)}%</span></div>`;
-    }).join('');
-  });
+  // ---------------------------------------------------------------- rain for the next 24 hours
+  let rainRows = [];
+  function rainPlot() {
+    const w = SD.state.weather && SD.state.weather.data, box = $('rainBox');
+    if (!w || !box.clientWidth) return;
+    const now = Date.now();
+    SD.W.fill({ rainText: SD.rate.rainText(w.hourly, now) });
+    rainRows = SD.rate.rainHours(w.hourly, now, 24);
+    if (!rainRows.length) { $('rainSum').textContent = 'No forecast available'; $('rainPlot').innerHTML = ''; return; }
+    $('rainSum').textContent = SD.rate.rainSummary(rainRows);
+    const html = SD.W.rainChart(rainRows, { width: box.clientWidth, height: box.clientHeight });
+    if ($('rainPlot')._h === html) return;
+    $('rainPlot').innerHTML = html; $('rainPlot')._h = html; $('tip').hidden = true;
+    $('rainTable').innerHTML = '<tr><th>Hour</th><th>Chance</th><th>Rain</th></tr>' + rainRows.map((r) => `<tr><td>${SD.fmtTimeShort(r.from)}</td><td>${Math.round(r.prob)}%</td><td>${SD.W.r1(r.mm)} mm</td></tr>`).join('');
+  }
+  SD.on('weather', rainPlot);
+  window.addEventListener('resize', () => setTimeout(rainPlot, 350));
+  // Touch or hover an hour to read it.
+  const showHour = (e) => {
+    const L = SD.W.rainChart.left, b = $('rainBox').getBoundingClientRect(), iw = (b.width - L - SD.W.rainChart.right) / rainRows.length, i = Math.floor((e.clientX - b.left - L) / iw), r = rainRows[i], cur = $('rainPlot').querySelector('.cur');
+    if (!r || !cur) return hideHour();
+    const x = L + (i + 0.5) * iw, l = cur.querySelector('line'), t = $('tip');
+    l.setAttribute('x1', x); l.setAttribute('x2', x); cur.setAttribute('visibility', 'visible');
+    t.hidden = false; t.textContent = `${SD.fmtTimeShort(r.from)}: ${Math.round(r.prob)}% chance, ${SD.W.r1(r.mm)} mm`;
+    t.style.left = Math.min(b.width - t.offsetWidth / 2, Math.max(t.offsetWidth / 2, x)) + 'px';
+  };
+  const hideHour = () => { $('tip').hidden = true; const c = $('rainPlot').querySelector('.cur'); if (c) c.setAttribute('visibility', 'hidden'); };
+  $('rainBox').addEventListener('pointermove', showHour); $('rainBox').addEventListener('pointerdown', showHour); $('rainBox').addEventListener('pointerleave', hideHour);
 
   // ---------------------------------------------------------------- every 15 s: dead cams, rotation
   const rotateMs = (+qs.get('rotate') || 0) * 1000; // 0 = stay on the picture you picked

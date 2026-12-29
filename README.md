@@ -44,7 +44,7 @@ The ratings are about fun, **not safety**. The numbers to tweak are in `PREFS` i
 
 ## Radar (Version C, below the first screen)
 
-It uses the Bureau of Meteorology's radar colours on a light map, but **the data is RainViewer's**, because BOM's terms don't allow reusing its feed. RainViewer's tiles come in one colour scheme, so `js/radar.js` converts each pixel back to a rain rate with RainViewer's published table and recolours it. The palette and thresholds are from general knowledge of BOM's radar legend, not from a BOM specification. It plays by itself, pauses when you tap a time, and starts again after 5 minutes. It only runs while it's on screen.
+It uses the Bureau of Meteorology's radar colours on a light map, but **the data is RainViewer's**, because BOM's terms don't allow reusing its feed. RainViewer's tiles come in one colour scheme, so `js/radar.js` converts each pixel back to rain intensity with RainViewer's published table. It blends intensity between pixels at the zoom on screen and then colours it, so zooming in shows smooth shapes. Smooth isn't sharper: the free data still stops at about 500 m per pixel. The palette and thresholds are from general knowledge of BOM's radar legend, not from a BOM specification. It plays by itself, pauses when you tap a time, and starts again after 5 minutes. It only runs while it's on screen.
 
 ## Data sources (verified 3 Dec 2026)
 

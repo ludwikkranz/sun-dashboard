@@ -314,7 +314,9 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     assert((await text(page, '#frame')) === '+30 min · forecast', await text(page, '#frame'));
     const w = () => page.$eval('.leaflet-image-layer', (e) => e.getBoundingClientRect().width);
     const w0 = await w(); await page.click('#rin'); assert(Math.abs((await w()) / w0 - 2) < 0.1, 'map did not zoom');
-    assert((await page.$$('#rows .row')).length >= 7, 'no hourly rain');
+    assert((await page.$$('#rainTable tr')).length === 25, 'no hourly rain');
+    await page.hover('#rainBox', { position: { x: 300, y: 100 } });
+    assert(/^\d+[ap]m: \d+% chance, [\d.]+ mm$/.test(await text(page, '#tip')), 'tooltip: ' + (await text(page, '#tip')));
     for (const v of [[1280, 800], [412, 915]]) { await page.setViewportSize({ width: v[0], height: v[1] }); await page.evaluate(() => scrollTo(0, 1e5)); await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, `c-radar-${v[0]}.png`) }); }
     const n = world.hits.raingrid;
     assert(await page.$eval('#play', (e) => e.getAttribute('aria-label')) === 'Play', 'tapping a time should pause');
@@ -363,12 +365,14 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
         ideal: s({}), chop: s({ wind: 18, windDir: 105 }), big: s({ swellH: 2.2, swellP: 12 }), crowded: s({ crowd: 10 }), flat: s({ swellH: 0.05 }),
         ne: k(22, 45), light: k(11, 45), gale: k(38, 45), west: k(22, 290), spots: [sp(22, 45), sp(22, 106), sp(22, 180), sp(22, 225), sp(22, 290), sp(10, 160, 12, { wind: 22, gust: 26 }), sp(17, 170, 20, { wind: 21, gust: 24 }), sp(10, 160, 12, { wind: 21, gust: 24 })].join(), south: k(22, 180), gusty: k(20, 45, 36),
         dry: SD.rate.rainText([hr(0, 0, 5), hr(1, 0, 5)], now), later: SD.rate.rainText([hr(0, 0, 5), hr(1, 1, 80)], now), wet: SD.rate.rainText([hr(0, 1, 90), hr(1, 0, 5)], now),
+        sums: [[0, 0, 0], [0, 2, 2], [2, 0, 2]].map((m) => SD.rate.rainSummary(SD.rate.rainHours(m.map((x, i) => hr(i, x, x ? 80 : 5)), now, 24)).replace(/\d+(:\d+)?[ap]m/g, 'T')).join('|'),
       };
     });
     assert(r.ideal >= 9 && r.chop <= 3 && r.big <= 1 && r.crowded < r.ideal - 2 && r.flat === 0, JSON.stringify(r));
     assert(r.ne === 10 && r.light === 0 && r.gale === 0 && r.west === 0 && r.gusty < 7, JSON.stringify(r));
     assert(r.spots === 'Monterey,Monterey,Monterey,Yarra Bay,,Umina,Monterey,', r.spots);
     assert(r.south === 10, 'southerly at Monterey: ' + r.south);
+    assert(r.sums === 'Dry for the next 24 hours|Rain from T to T, about 4 mm|Rain now to T, then more later, about 4 mm', r.sums);
     assert(/^No rain/.test(r.dry) && /from/.test(r.later) && /until/.test(r.wet), JSON.stringify(r));
     await ctx.close();
   });

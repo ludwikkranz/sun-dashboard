@@ -146,6 +146,45 @@
     return s;
   };
 
+  // ---------------------------------------------------------------- rain, hour by hour
+  // Two charts sharing one time axis: chance (%) as an area, amount (mm) as bars. rows: [{ from, mm, prob }]
+  W.rainChart = function (rows, { width: w, height: h, now = Date.now() }) {
+    const L = W.rainChart.left, R = W.rainChart.right, iw = (w - L - R) / rows.length, axis = 26, gap = 34, topPad = 26;
+    const mmH = Math.round((h - topPad - gap - axis) * 0.32), pH = h - topPad - gap - axis - mmH, y0 = topPad + pH, m0 = h - axis;
+    const cx = (i) => L + (i + 0.5) * iw, py = (p) => y0 - (p / 100) * pH, f = (v) => v.toFixed(1);
+    let s = `<svg class="rainchart" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Chance and amount of rain for the next ${rows.length} hours">`;
+    const mid = rows.findIndex((r, i) => i && Math.round(SD.localHM(r.from) / 60) % 24 === 0); // drawn first, so it stays behind the labels
+    if (mid > 0) s += `<line class="day" x1="${f(L + mid * iw)}" x2="${f(L + mid * iw)}" y1="${topPad - 4}" y2="${m0}"/>`;
+    s += `<text class="ttl" x="${L}" y="14">Chance of rain</text>`;
+    [0, 50, 100].forEach((p) => { s += `<line class="grid" x1="${L}" x2="${w - R}" y1="${f(py(p))}" y2="${f(py(p))}"/><text class="ax" x="${L - 8}" y="${f(py(p) + 4)}" text-anchor="end">${p}%</text>`; });
+    const pts = rows.map((r, i) => [cx(i), py(r.prob)]);
+    const line = `M${L},${f(pts[0][1])} ` + pts.map((p) => `L${f(p[0])},${f(p[1])}`).join(' ') + ` L${w - R},${f(pts[pts.length - 1][1])}`;
+    s += `<path class="area" d="${line} L${w - R},${y0} L${L},${y0} Z"/><path class="line" d="${line}"/>`;
+    const pk = rows.reduce((b, r, i) => (r.prob > rows[b].prob ? i : b), 0);
+    if (rows[pk].prob >= 10) s += `<circle class="dot" cx="${f(cx(pk))}" cy="${f(py(rows[pk].prob))}" r="5"/><text class="val" x="${f(Math.min(w - R - 20, Math.max(L + 20, cx(pk))))}" y="${f(py(rows[pk].prob) - 11)}" text-anchor="middle">${Math.round(rows[pk].prob)}%</text>`;
+    // amount
+    const most = Math.max(...rows.map((r) => r.mm)), top = Math.max(2, most * 1.25), wettest = rows.findIndex((r) => r.mm === most);
+    s += `<text class="ttl" x="${L}" y="${y0 + 22}">Rain each hour</text><line class="grid" x1="${L}" x2="${w - R}" y1="${m0}" y2="${m0}"/>`;
+    if (most < 0.1) s += `<text class="none" x="${L}" y="${f(m0 - mmH / 2 + 6)}">None expected</text>`;
+    rows.forEach((r, i) => {
+      if (r.mm < 0.1) return;
+      const bh = Math.max(3, (r.mm / top) * (mmH - 4)), bw = Math.min(24, iw - 2), x = cx(i) - bw / 2, q = Math.min(4, bh, bw / 2);
+      s += `<path class="bar" d="M${f(x)},${m0} V${f(m0 - bh + q)} Q${f(x)},${f(m0 - bh)} ${f(x + q)},${f(m0 - bh)} H${f(x + bw - q)} Q${f(x + bw)},${f(m0 - bh)} ${f(x + bw)},${f(m0 - bh + q)} V${m0} Z"/>`;
+      if (i === wettest) s += `<text class="val" x="${f(Math.min(w - R - 26, Math.max(L + 26, cx(i))))}" y="${f(m0 - bh - 6)}" text-anchor="middle">${W.r1(r.mm)} mm</text>`;
+    });
+    // hours, and where tomorrow starts
+    const every = iw * 3 > 52 ? 3 : 6;
+    rows.forEach((r, i) => {
+      const hr = Math.round(SD.localHM(r.from) / 60) % 24, x = L + i * iw;
+      if (hr === 0 && i && w - R - x > 90 && x - L > 125) s += `<text class="ax" x="${f(x + 6)}" y="${topPad - 8}">Tomorrow</text>`;
+      if (i === 0) s += `<text class="ax" x="${L}" y="${h - 6}">Now</text>`;
+      else if (hr % every === 0 && x - L > 44 && w - x > 24) s += `<text class="ax" x="${f(x)}" y="${h - 6}" text-anchor="middle">${SD.fmtTimeShort(r.from)}</text>`;
+    });
+    return s + `<g class="cur" visibility="hidden"><line y1="${topPad}" y2="${m0}"/></g></svg>`;
+  };
+
+  W.rainChart.left = 60; W.rainChart.right = 14;
+
   // ---------------------------------------------------------------- radar map (Leaflet + RainViewer)
   // RainViewer's free tiles stop at zoom 7, so we draw them at 7 and let Leaflet upscale.
   W.radarMap = function (el, opts = {}) {

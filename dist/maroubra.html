@@ -208,8 +208,8 @@ body {
   .rainwrap { padding: 0 0.8rem 0.8rem; }
   .rainwrap h1 { font-size: 1.45rem; line-height: 2.2rem; height: 2.3rem; margin: 0 0.4rem; font-weight: 700; display: flex; justify-content: space-between; }
   .rainwrap h1 small { font-size: 1.1rem; font-weight: 500; opacity: 0.7; }
-  .radar { position: relative; display: grid; grid-template-columns: 68% 32%; height: min(88vh, 60rem); border-radius: 12px; overflow: hidden; background: #0b0d0f; }
-  .radar .mapbox { position: relative; }
+  .radar { position: relative; border-radius: 12px; overflow: hidden; background: #0b0d0f; }
+  .radar .mapbox { position: relative; height: 76vh; }
   .radar .leaflet-container { background: #d4dadc !important; }
   .rainlayer { transition: opacity 0.3s linear; }
   .frame { position: absolute; z-index: 500; left: 0.8rem; top: 0.8rem; font-size: 1.7rem; font-weight: 700; background: rgba(0,0,0,0.65); padding: 0.3rem 0.8rem; border-radius: 10px; }
@@ -223,16 +223,17 @@ body {
   .line button.minor { flex: 1; }
   .line button.fc { background: rgba(90,170,255,0.28); }
   .line button.on { background: #fff; color: #000; }
-  .rain { padding: 1rem 1.2rem; display: flex; flex-direction: column; min-height: 0; }
-  .rain h2 { margin: 0 0 0.7rem; font-size: 1.45rem; line-height: 1.2; }
-  .rows { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); font-size: 1.2rem; }
-  .row { display: grid; grid-template-columns: 3.4em 1fr 3em; align-items: center; gap: 0.5rem; }
-  .row .t { white-space: nowrap; }
-  .row .bar { height: 60%; max-height: 1.4rem; border-radius: 4px; background: #16202a; position: relative; overflow: hidden; }
-  .row .bar i { position: absolute; inset: 0 auto 0 0; background: #3d9be9; border-radius: 4px; }
-  .row .p { text-align: right; }
-  .row.dry { color: rgba(255,255,255,0.65); }
-  .rain small { margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.65; }
+  .rain { padding: 1.1rem 1.2rem 0.8rem; position: relative; }
+  .rain h2 { margin: 0 0 0.9rem; font-size: 1.7rem; line-height: 1.2; }
+  .chartbox { position: relative; height: 17rem; min-height: 250px; touch-action: pan-y; }
+  .rainchart { display: block; font-size: max(13px, 1rem); }
+  .rainchart text { font-size: inherit; paint-order: stroke; stroke: #0b0d0f; stroke-width: 5px; stroke-linejoin: round; } .rainchart .ttl { fill: #e6eaed; font-weight: 600; } .rainchart .ax { fill: #9aa5ae; } .rainchart .none { fill: #9aa5ae; }
+  .rainchart .val { fill: #fff; font-weight: 700; } .rainchart .grid { stroke: #252b31; } .rainchart .day { stroke: #4b555e; }
+  .rainchart .area { fill: rgba(57,135,229,0.22); } .rainchart .line { fill: none; stroke: #3987e5; stroke-width: 2.5; stroke-linejoin: round; }
+  .rainchart .dot { fill: #3987e5; stroke: #0b0d0f; stroke-width: 2; } .rainchart .bar { fill: #3987e5; } .rainchart .cur line { stroke: #fff; opacity: 0.6; }
+  .tip { position: absolute; top: 0; pointer-events: none; background: #242a30; color: #fff; border-radius: 8px; padding: 0.4rem 0.7rem; font-size: max(13px, 1rem); white-space: nowrap; transform: translateX(-50%); }
+  .tip[hidden] { display: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   /* ---------- clock + ratings ---------- */
   .side { grid-area: side; display: flex; flex-direction: column; gap: 0.8rem; min-height: 0; }
@@ -294,11 +295,11 @@ body {
     .rd .v { font-size: 3.1rem; } .rd .s { font-size: 1.1rem; }
     .wind-arrow { width: 2.2rem; height: 2.2rem; } .wind-arrow .ico { width: 1.5rem; height: 1.5rem; }
     .rainwrap { padding: 0 0 calc(0.8rem + env(safe-area-inset-bottom, 0px)); } .rainwrap h1 { margin: 0 1.1rem; font-size: 1.25rem; } .rainwrap h1 small { font-size: 0.95rem; }
-    .radar { grid-template-columns: 1fr; grid-template-rows: min(105vw, 62vh) auto; height: auto; border-radius: 0; }
+    .radar { border-radius: 0; } .radar .mapbox { height: min(105vw, 62vh); }
     .frame { font-size: 1.3rem; }
     .key { top: 3.8rem; }
     .ctl { left: 0.4rem; right: 0.4rem; gap: 0.3rem; } .line { padding: 0.3rem; gap: 2px; } .line button { font-size: 0.82rem; } .line button.minor { flex: 0.45; }
-    .rain { padding: 1rem 1.1rem; } .rows { grid-auto-rows: 2.3rem; }
+    .rain { padding: 1rem 0.8rem; } .rain h2 { font-size: 1.35rem; padding: 0 0.3rem; }
   }
   /* phone on its side: wide but very short */
   @media (orientation: landscape) and (min-aspect-ratio: 19/10) { .screen { grid-template-columns: minmax(0, 1fr) 25rem; } .clockbox .clock { font-size: 4.4rem; } .rate { padding: 0.4rem 1rem; gap: 0.2rem; } .rate .v { font-size: 3rem; } }
@@ -360,7 +361,7 @@ body {
       <button class="btn" id="rout" aria-label="Zoom map out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <div class="ctl"><button class="play" id="play"><svg class="a" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><div class="line" id="line"></div></div>
     </div>
-    <div class="rain"><h2>Rain, hour by hour</h2><div class="rows" id="rows"></div><small>Chance of rain each hour. The bar shows how heavy.</small></div>
+    <div class="rain"><h2 id="rainSum"></h2><div class="chartbox" id="rainBox"><div id="rainPlot"></div><div class="tip" id="tip" hidden></div></div><table class="sr" id="rainTable"></table></div>
   </div>
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1190,6 +1191,45 @@ body {
     return s;
   };
 
+  // ---------------------------------------------------------------- rain, hour by hour
+  // Two charts sharing one time axis: chance (%) as an area, amount (mm) as bars. rows: [{ from, mm, prob }]
+  W.rainChart = function (rows, { width: w, height: h, now = Date.now() }) {
+    const L = W.rainChart.left, R = W.rainChart.right, iw = (w - L - R) / rows.length, axis = 26, gap = 34, topPad = 26;
+    const mmH = Math.round((h - topPad - gap - axis) * 0.32), pH = h - topPad - gap - axis - mmH, y0 = topPad + pH, m0 = h - axis;
+    const cx = (i) => L + (i + 0.5) * iw, py = (p) => y0 - (p / 100) * pH, f = (v) => v.toFixed(1);
+    let s = `<svg class="rainchart" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Chance and amount of rain for the next ${rows.length} hours">`;
+    const mid = rows.findIndex((r, i) => i && Math.round(SD.localHM(r.from) / 60) % 24 === 0); // drawn first, so it stays behind the labels
+    if (mid > 0) s += `<line class="day" x1="${f(L + mid * iw)}" x2="${f(L + mid * iw)}" y1="${topPad - 4}" y2="${m0}"/>`;
+    s += `<text class="ttl" x="${L}" y="14">Chance of rain</text>`;
+    [0, 50, 100].forEach((p) => { s += `<line class="grid" x1="${L}" x2="${w - R}" y1="${f(py(p))}" y2="${f(py(p))}"/><text class="ax" x="${L - 8}" y="${f(py(p) + 4)}" text-anchor="end">${p}%</text>`; });
+    const pts = rows.map((r, i) => [cx(i), py(r.prob)]);
+    const line = `M${L},${f(pts[0][1])} ` + pts.map((p) => `L${f(p[0])},${f(p[1])}`).join(' ') + ` L${w - R},${f(pts[pts.length - 1][1])}`;
+    s += `<path class="area" d="${line} L${w - R},${y0} L${L},${y0} Z"/><path class="line" d="${line}"/>`;
+    const pk = rows.reduce((b, r, i) => (r.prob > rows[b].prob ? i : b), 0);
+    if (rows[pk].prob >= 10) s += `<circle class="dot" cx="${f(cx(pk))}" cy="${f(py(rows[pk].prob))}" r="5"/><text class="val" x="${f(Math.min(w - R - 20, Math.max(L + 20, cx(pk))))}" y="${f(py(rows[pk].prob) - 11)}" text-anchor="middle">${Math.round(rows[pk].prob)}%</text>`;
+    // amount
+    const most = Math.max(...rows.map((r) => r.mm)), top = Math.max(2, most * 1.25), wettest = rows.findIndex((r) => r.mm === most);
+    s += `<text class="ttl" x="${L}" y="${y0 + 22}">Rain each hour</text><line class="grid" x1="${L}" x2="${w - R}" y1="${m0}" y2="${m0}"/>`;
+    if (most < 0.1) s += `<text class="none" x="${L}" y="${f(m0 - mmH / 2 + 6)}">None expected</text>`;
+    rows.forEach((r, i) => {
+      if (r.mm < 0.1) return;
+      const bh = Math.max(3, (r.mm / top) * (mmH - 4)), bw = Math.min(24, iw - 2), x = cx(i) - bw / 2, q = Math.min(4, bh, bw / 2);
+      s += `<path class="bar" d="M${f(x)},${m0} V${f(m0 - bh + q)} Q${f(x)},${f(m0 - bh)} ${f(x + q)},${f(m0 - bh)} H${f(x + bw - q)} Q${f(x + bw)},${f(m0 - bh)} ${f(x + bw)},${f(m0 - bh + q)} V${m0} Z"/>`;
+      if (i === wettest) s += `<text class="val" x="${f(Math.min(w - R - 26, Math.max(L + 26, cx(i))))}" y="${f(m0 - bh - 6)}" text-anchor="middle">${W.r1(r.mm)} mm</text>`;
+    });
+    // hours, and where tomorrow starts
+    const every = iw * 3 > 52 ? 3 : 6;
+    rows.forEach((r, i) => {
+      const hr = Math.round(SD.localHM(r.from) / 60) % 24, x = L + i * iw;
+      if (hr === 0 && i && w - R - x > 90 && x - L > 125) s += `<text class="ax" x="${f(x + 6)}" y="${topPad - 8}">Tomorrow</text>`;
+      if (i === 0) s += `<text class="ax" x="${L}" y="${h - 6}">Now</text>`;
+      else if (hr % every === 0 && x - L > 44 && w - x > 24) s += `<text class="ax" x="${f(x)}" y="${h - 6}" text-anchor="middle">${SD.fmtTimeShort(r.from)}</text>`;
+    });
+    return s + `<g class="cur" visibility="hidden"><line y1="${topPad}" y2="${m0}"/></g></svg>`;
+  };
+
+  W.rainChart.left = 60; W.rainChart.right = 14;
+
   // ---------------------------------------------------------------- radar map (Leaflet + RainViewer)
   // RainViewer's free tiles stop at zoom 7, so we draw them at 7 and let Leaflet upscale.
   W.radarMap = function (el, opts = {}) {
@@ -1637,7 +1677,16 @@ body {
     return dry < 0 ? 'Rain likely for the rest of today' : 'Rain likely until ' + SD.fmtTimeShort(rows[dry].from);
   }
 
-  SD.rate = { PREFS, surf, kite, best, surfHours, waveFace, rainHours, rainText, wet };
+  // One line for the next 24 hours: when it rains and how much in total.
+  function rainSummary(rows) {
+    const total = rows.filter(wet).reduce((a, r) => a + r.mm, 0), i = rows.findIndex(wet);
+    if (i < 0) { const p = Math.max(...rows.map((r) => r.prob)); return p >= 35 ? 'Mostly dry, slight chance of a shower' : 'Dry for the next 24 hours'; }
+    let j = i; while (j + 1 < rows.length && wet(rows[j + 1])) j++;
+    const again = rows.slice(j + 1).some(wet), from = i === 0 ? 'now' : SD.fmtTimeShort(rows[i].from), amount = total < 1 ? 'under 1 mm' : `about ${Math.round(total)} mm`;
+    return `Rain ${i === 0 ? '' : 'from '}${from} to ${SD.fmtTimeShort(rows[j].from + 3600e3)}${again ? ', then more later' : ''}, ${amount}`;
+  }
+
+  SD.rate = { rainSummary, PREFS, surf, kite, best, surfHours, waveFace, rainHours, rainText, wet };
 })();
 </script>
 <script>
@@ -1659,39 +1708,73 @@ body {
   // used to turn each pixel back into a rain rate (Marshall-Palmer: Z = 200 R^1.6) and then into the BOM colour.
   const RV = '88ddee,6cd1eb,51c5e8,36bae5,1baee2,00a3e0,009ad5,0091ca,0088bf,007fb4,0077aa,0070a3,00699c,006295,005b8e,005588,005180,004e78,004a70,004768,ffee00,ffe000,ffd200,ffc500,ffb700,ffaa00,ff9f00,ff9500,ff8b00,ff8100,ff4400,f23600,e62800,d91b00,cd0d00,c10000,a80000,8f0000,760000,5d0000,ffaaff,ff9fff,ff95ff,ff8bff,ff81ff,ff77ff,ff6cff,ff62ff,ff58ff,ff4eff,ffffff'.split(',');
   const rate = (dbz) => Math.pow(Math.pow(10, dbz / 10) / 200, 1 / 1.6);
+  const RATE_DBZ = BOM.map(([mm]) => 10 * Math.log10(200 * Math.pow(mm, 1.6)));
   const lookup = new Map();
-  RV.forEach((hex, i) => { const k = parseInt(hex, 16); if (!lookup.has(k)) lookup.set(k, bomColour(rate(15 + i))); });
-  function toBom(r, g, b, a) {
-    if (a < 170) return -1;                       // below 12 dBZ (0.2 mm/h): BOM doesn't draw it
-    if (a < 255) return BOM[0][1];                // 12-14 dBZ
+  RV.forEach((hex, i) => { const k = parseInt(hex, 16); if (!lookup.has(k)) lookup.set(k, 15 + i); });
+  // One RainViewer pixel -> dBZ (0 = nothing).
+  function toDbz(r, g, b, a) {
+    if (a < 255) return Math.max(0, (a - 20) / 7.1 - 10); // the faintest echoes are drawn by transparency, up to 14 dBZ
     const k = (r << 16) | (g << 8) | b;
     if (!lookup.has(k)) { // not in the table (shouldn't happen): use the closest colour
       let best = 0, bd = Infinity;
       RV.forEach((hex, i) => { const v = parseInt(hex, 16), d = ((v >> 16) - r) ** 2 + (((v >> 8) & 255) - g) ** 2 + ((v & 255) - b) ** 2; if (d < bd) { bd = d; best = i; } });
-      if (lookup.size < 2000) lookup.set(k, bomColour(rate(15 + best)));
-      return bomColour(rate(15 + best));
+      if (lookup.size > 2000) return 15 + best;
+      lookup.set(k, 15 + best);
     }
     return lookup.get(k);
   }
-  function recolour(ctx, w, h) {
-    const im = ctx.getImageData(0, 0, w, h), d = im.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (!d[i + 3]) continue;
-      const c = toBom(d[i], d[i + 1], d[i + 2], d[i + 3]);
-      if (c < 0) { d[i + 3] = 0; continue; }
-      d[i] = c >> 16; d[i + 1] = (c >> 8) & 255; d[i + 2] = c & 255; d[i + 3] = 255;
+  function dbzColour(dbz) { let c = -1; for (let i = 0; i < 15 && dbz >= RATE_DBZ[i]; i++) c = BOM[i][1]; return c; }
+  const toBom = (r, g, b, a) => dbzColour(toDbz(r, g, b, a));
+
+  // The free tiles stop at zoom 7. Stretching the coloured picture looks blocky, so each tile is decoded to rain
+  // intensity, lightly smoothed, and drawn at the zoom on screen by blending intensity between pixels, then coloured.
+  const S = 512, SCALE = 3, colours = Array.from({ length: 256 }, (_, i) => dbzColour(i / SCALE));
+  const fields = new Map(); // tile url -> Promise of S x S intensities; the most recent 60 are kept (about 16 MB)
+  function field(url) {
+    if (fields.has(url)) { const f = fields.get(url); fields.delete(url); fields.set(url, f); return f; }
+    const f = new Promise((ok, fail) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onerror = () => fail(new Error('radar tile'));
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = c.height = S;
+          const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, S, S);
+          const d = g.getImageData(0, 0, S, S).data, a = new Uint8Array(S * S), t = new Uint8Array(S * S);
+          let any = false;
+          for (let i = 0; i < a.length; i++) if (d[i * 4 + 3]) { a[i] = Math.min(255, toDbz(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]) * SCALE); any = true; }
+          if (!any) return ok(null);
+          const blur = (from, to, step, pos) => { for (let i = 0; i < from.length; i++) { const p = pos(i); to[i] = (from[p ? i - step : i] + 2 * from[i] + from[p < S - 1 ? i + step : i] + 2) >> 2; } };
+          blur(a, t, 1, (i) => i % S); blur(t, a, S, (i) => (i / S) | 0);
+          ok(a);
+        } catch (e) { fail(e); }
+      };
+      img.src = url;
+    });
+    fields.set(url, f);
+    f.catch(() => fields.delete(url));
+    if (fields.size > 60) fields.delete(fields.keys().next().value);
+    return f;
+  }
+  function draw(c, f, x0, y0, span) { // part of field f (in its pixels) onto canvas c
+    const n = c.width, g = c.getContext('2d'), im = g.createImageData(n, n), k = span / n;
+    for (let y = 0; y < n; y++) {
+      const v = Math.min(S - 1, Math.max(0, y0 + (y + 0.5) * k - 0.5)), j = Math.min(S - 2, v | 0), fy = v - j;
+      for (let x = 0; x < n; x++) {
+        const u = Math.min(S - 1, Math.max(0, x0 + (x + 0.5) * k - 0.5)), i = Math.min(S - 2, u | 0), fx = u - i, p = j * S + i;
+        const col = colours[((f[p] * (1 - fx) + f[p + 1] * fx) * (1 - fy) + (f[p + S] * (1 - fx) + f[p + S + 1] * fx) * fy) | 0];
+        if (col < 0) continue;
+        const q = (y * n + x) * 4; im.data[q] = col >> 16; im.data[q + 1] = (col >> 8) & 255; im.data[q + 2] = col & 255; im.data[q + 3] = 255;
+      }
     }
-    ctx.putImageData(im, 0, 0);
+    g.putImageData(im, 0, 0);
   }
   const radarLayer = (base) => {
-    const l = L.gridLayer({ maxNativeZoom: 7, maxZoom: 12, opacity: 0, zIndex: 5, className: 'rainlayer' });
+    const l = L.gridLayer({ maxZoom: 12, opacity: 0, zIndex: 5, className: 'rainlayer' });
     l.createTile = (p, done) => {
-      const c = document.createElement('canvas'), img = new Image();
+      const c = document.createElement('canvas'), n = 1 << Math.max(0, p.z - 7), z = Math.min(7, p.z), m = (v) => ((v % n) + n) % n;
       c.width = c.height = 256;
-      img.crossOrigin = 'anonymous';
-      img.onload = () => { try { const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); recolour(g, 256, 256); done(null, c); } catch (e) { done(e, c); } };
-      img.onerror = () => done(new Error('radar tile'), c);
-      img.src = `${base}/256/${p.z}/${p.x}/${p.y}/2/1_0.png`;
+      field(`${base}/512/${z}/${Math.floor(p.x / n)}/${Math.floor(p.y / n)}/2/1_0.png`).then((f) => { if (f) draw(c, f, (m(p.x) * S) / n, (m(p.y) * S) / n, S / n); done(null, c); }).catch((e) => done(e, c));
       return c;
     };
     return l;
@@ -1699,7 +1782,7 @@ body {
 
   // Forecast grid at one time -> picture in the same colours. mm per 15 min in.
   function paint(g, k) {
-    const px = 40, size = (g.n - 1) * px + 1, c = document.createElement('canvas');
+    const px = 64, size = (g.n - 1) * px + 1, c = document.createElement('canvas');
     c.width = c.height = size;
     const ctx = c.getContext('2d'), im = ctx.createImageData(size, size);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -1713,7 +1796,7 @@ body {
     return c.toDataURL();
   }
 
-  SD.radarColours = { BOM, bomColour, toBom };
+  SD.radarColours = { BOM, bomColour, toBom, _fields: fields };
   SD.radarView = function ({ map: el, label, line, play }) {
     if (!window.L) { el.innerHTML = '<div class="radar-missing">Radar map library failed to load</div>'; return { show() {}, hide() {}, zoom() {} }; }
     const c = SD.config.beach;
@@ -1920,16 +2003,34 @@ body {
   SD.crowd.onChange = ratings;
   ['weather', 'marine', 'kite'].forEach((k) => SD.on(k, ratings));
 
-  // ---------------------------------------------------------------- rain for the rest of the day
-  SD.on('weather', (w) => {
-    const now = Date.now(), txt = SD.rate.rainText(w.hourly, now);
-    SD.W.fill({ rainText: txt });
-    const left = Math.ceil((24 * 60 - SD.localHM(now)) / 60), rows = SD.rate.rainHours(w.hourly, now, Math.min(12, Math.max(8, left)));
-    $('rows').innerHTML = rows.map((r) => {
-      const width = r.mm < 0.05 ? 0 : Math.min(100, 12 + 88 * Math.sqrt(r.mm / 8));
-      return `<div class="row ${SD.rate.wet(r) ? '' : 'dry'}"><span class="t">${r.from <= now ? 'Now' : SD.fmtTimeShort(r.from)}</span><span class="bar"><i style="width:${width}%"></i></span><span class="p">${Math.round(r.prob)}%</span></div>`;
-    }).join('');
-  });
+  // ---------------------------------------------------------------- rain for the next 24 hours
+  let rainRows = [];
+  function rainPlot() {
+    const w = SD.state.weather && SD.state.weather.data, box = $('rainBox');
+    if (!w || !box.clientWidth) return;
+    const now = Date.now();
+    SD.W.fill({ rainText: SD.rate.rainText(w.hourly, now) });
+    rainRows = SD.rate.rainHours(w.hourly, now, 24);
+    if (!rainRows.length) { $('rainSum').textContent = 'No forecast available'; $('rainPlot').innerHTML = ''; return; }
+    $('rainSum').textContent = SD.rate.rainSummary(rainRows);
+    const html = SD.W.rainChart(rainRows, { width: box.clientWidth, height: box.clientHeight });
+    if ($('rainPlot')._h === html) return;
+    $('rainPlot').innerHTML = html; $('rainPlot')._h = html; $('tip').hidden = true;
+    $('rainTable').innerHTML = '<tr><th>Hour</th><th>Chance</th><th>Rain</th></tr>' + rainRows.map((r) => `<tr><td>${SD.fmtTimeShort(r.from)}</td><td>${Math.round(r.prob)}%</td><td>${SD.W.r1(r.mm)} mm</td></tr>`).join('');
+  }
+  SD.on('weather', rainPlot);
+  window.addEventListener('resize', () => setTimeout(rainPlot, 350));
+  // Touch or hover an hour to read it.
+  const showHour = (e) => {
+    const L = SD.W.rainChart.left, b = $('rainBox').getBoundingClientRect(), iw = (b.width - L - SD.W.rainChart.right) / rainRows.length, i = Math.floor((e.clientX - b.left - L) / iw), r = rainRows[i], cur = $('rainPlot').querySelector('.cur');
+    if (!r || !cur) return hideHour();
+    const x = L + (i + 0.5) * iw, l = cur.querySelector('line'), t = $('tip');
+    l.setAttribute('x1', x); l.setAttribute('x2', x); cur.setAttribute('visibility', 'visible');
+    t.hidden = false; t.textContent = `${SD.fmtTimeShort(r.from)}: ${Math.round(r.prob)}% chance, ${SD.W.r1(r.mm)} mm`;
+    t.style.left = Math.min(b.width - t.offsetWidth / 2, Math.max(t.offsetWidth / 2, x)) + 'px';
+  };
+  const hideHour = () => { $('tip').hidden = true; const c = $('rainPlot').querySelector('.cur'); if (c) c.setAttribute('visibility', 'hidden'); };
+  $('rainBox').addEventListener('pointermove', showHour); $('rainBox').addEventListener('pointerdown', showHour); $('rainBox').addEventListener('pointerleave', hideHour);
 
   // ---------------------------------------------------------------- every 15 s: dead cams, rotation
   const rotateMs = (+qs.get('rotate') || 0) * 1000; // 0 = stay on the picture you picked

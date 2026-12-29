@@ -121,5 +121,14 @@
     return dry < 0 ? 'Rain likely for the rest of today' : 'Rain likely until ' + SD.fmtTimeShort(rows[dry].from);
   }
 
-  SD.rate = { PREFS, surf, kite, best, surfHours, waveFace, rainHours, rainText, wet };
+  // One line for the next 24 hours: when it rains and how much in total.
+  function rainSummary(rows) {
+    const total = rows.filter(wet).reduce((a, r) => a + r.mm, 0), i = rows.findIndex(wet);
+    if (i < 0) { const p = Math.max(...rows.map((r) => r.prob)); return p >= 35 ? 'Mostly dry, slight chance of a shower' : 'Dry for the next 24 hours'; }
+    let j = i; while (j + 1 < rows.length && wet(rows[j + 1])) j++;
+    const again = rows.slice(j + 1).some(wet), from = i === 0 ? 'now' : SD.fmtTimeShort(rows[i].from), amount = total < 1 ? 'under 1 mm' : `about ${Math.round(total)} mm`;
+    return `Rain ${i === 0 ? '' : 'from '}${from} to ${SD.fmtTimeShort(rows[j].from + 3600e3)}${again ? ', then more later' : ''}, ${amount}`;
+  }
+
+  SD.rate = { rainSummary, PREFS, surf, kite, best, surfHours, waveFace, rainHours, rainText, wet };
 })();
