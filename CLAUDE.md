@@ -61,8 +61,9 @@ It can include other nearby beaches too.
 - Claude artifacts block all outside requests, so the live dashboard can't run there.
 - Session 4 (29 Dec 2026), owner's requests: Version C shows **one picture at a time** with left/right arrows (Maroubra North, South, Malabar, Little Bay, Yarra Bay), zoom, radar times relative to now (-60 to +120 min), hourly rain beside the radar, and ratings for crowds, surf and kiting.
 - Owner's surf profile: catches green waves; ideal is waist to chest high; put off by chop, big or powerful waves, and crowds. Kiting: 18-28 kn. **Keep asking for feedback** on the ratings and tune `PREFS` in `js/ratings.js`.
-- Kite spots (owner): **Monterey** (186 The Grand Parade, Botany Bay; onshore and side-onshore), **Yarra Bay** and perhaps **Umina** (both roughly onshore only). Kurnell is too far. Spots4Kite says kiting is banned at Yarra Bay; not confirmed by the council.
+- Kite spots (owner): **Monterey** (186 The Grand Parade, Botany Bay; onshore and side-onshore), **Yarra Bay** and perhaps **Umina** (both roughly onshore only). Monterey is good in a straight southerly too. Umina is only worth the drive at 22 kn or more, onshore. Kurnell is too far. Spots4Kite says kiting is banned at Yarra Bay; not confirmed by the council.
 - Session 5: the page scrolls. The radar is its own section below the first screen, separate from the cams, in BOM's colours with a play button. The data stays RainViewer's.
+- Surfer marking (owner's idea, tested 29 Dec 2026): **not feasible from the public stills**. A surfer is about 5 px, the same as a whitecap. COCO-SSD on 4x tiles found 2 people in 5 frames; a speck finder flagged 250+ per frame, mostly chop. Retry if the council grants the live video, where people can be told from foam by movement.
 - Next: the owner tests C on a real screen, then we pick the device.
 
 ## Environment needed for the next session

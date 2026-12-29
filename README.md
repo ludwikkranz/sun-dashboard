@@ -39,7 +39,7 @@ The ratings are about fun, **not safety**. The numbers to tweak are in `PREFS` i
 - **Surf for you** rates Maroubra for someone catching green waves who likes waist to chest high: wave size x swell period x wind x crowd. Wave size is estimated from the offshore swell (Komar-Gaughan formula). "Best today" is the best daylight hour left and ignores crowds, because those can't be forecast.
 - **Kiting** picks the best of three spots for 18-28 kn: wind speed x direction x gustiness.
   - **Monterey** (186 The Grand Parade, faces 106°): the owner's spot, good onshore and side-onshore.
-  - **Yarra Bay** (faces about 215°) and **Umina** (faces about 148°): roughly onshore only. Umina is a drive, so it has to score 2 points more to be suggested.
+  - **Yarra Bay** (faces about 215°) and **Umina** (faces about 148°): roughly onshore only. Umina is a drive, so it's only suggested at 22 kn or more, and when it beats the closer spots by a point.
   - Directions were measured from the OpenStreetMap coastline. Spots4Kite lists kitesurfing as banned at Yarra Bay by Randwick Council; the council's own page doesn't mention it, so check.
 
 ## Radar (Version C, below the first screen)

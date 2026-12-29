@@ -25,11 +25,11 @@
       // facing: direction the beach looks out to, measured from the OpenStreetMap coastline.
       // angle: degrees between the wind and straight onshore -> 0..1
       spots: [
-        { name: 'Monterey', area: 'bay', facing: 106, angle: [[70, 1], [90, 0]] },              // the owner's spot: onshore and side-onshore
+        { name: 'Monterey', area: 'bay', facing: 106, angle: [[75, 1], [90, 0]] },              // the owner's spot: onshore and side-onshore, NE to a straight southerly
         { name: 'Yarra Bay', area: 'bay', facing: 215, angle: [[25, 1], [45, 0.4], [60, 0]] },  // roughly onshore only
-        { name: 'Umina', area: 'umina', facing: 148, angle: [[25, 1], [45, 0.4], [60, 0]] },    // roughly onshore only; a drive, so it has to win clearly
+        { name: 'Umina', area: 'umina', facing: 148, angle: [[25, 1], [45, 0.4], [60, 0]], minWind: 22 }, // roughly onshore only; the owner drives there for 22 kn or more
       ],
-      uminaMargin: 2,
+      uminaMargin: 1, // when a closer spot is about as good, stay close
     },
   };
   // Straight-line interpolation through [x, y] points, flat beyond the ends.
@@ -65,7 +65,7 @@
     const p = PREFS.kite, all = [];
     for (const s of p.spots) {
       const w = o[s.area];
-      if (!w || w.wind == null || w.dir == null) continue;
+      if (!w || w.wind == null || w.dir == null || Math.round(w.wind) < (s.minWind || 0)) continue;
       const storm = w.code >= 95, speed = curve(p.wind, w.wind), dir = curve(s.angle, angle(w.dir, s.facing)), gust = curve(p.gust, (w.gust || w.wind) / Math.max(1, w.wind));
       all.push({ name: s.name, w, storm, speed, dir, gust, score: storm ? 0 : 10 * speed * dir * gust });
     }
