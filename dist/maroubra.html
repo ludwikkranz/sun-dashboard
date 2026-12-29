@@ -169,15 +169,18 @@ body {
 :root[data-theme="night"] .cam .cam-name { color: #b9c0c6; text-shadow: none; }
 </style>
 <style>
-  /* One picture at a time (cams, then radar) with arrows; ratings beside it, readings below. */
-  html, body { background: #000; }
-  body { cursor: default; color: #fff; display: grid; height: 100%; padding: 0.8rem; gap: 0.8rem 1.2rem;
+  /* One cam at a time with arrows; ratings beside it, readings below. */
+  /* The first screen fills the display (leaving the radar heading peeking out below); the rain radar is a scroll away. */
+  html { overflow: hidden auto; height: auto; background: #000; }
+  body { overflow: visible; height: auto; background: #000; cursor: default; color: #fff; }
+  .screen { display: grid; height: calc(100vh - 2.6rem); height: calc(100svh - 2.6rem); padding: 0.8rem 0.8rem 0.3rem; gap: 0.8rem 1.2rem;
     grid-template-columns: minmax(0, 1fr) 19rem; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "stage side" "hud side"; }
   :root[data-theme="night"] body { color: #b9c0c6; }
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
   /* ---------- pictures ---------- */
-  .stage { grid-area: stage; position: relative; overflow: hidden; border-radius: 12px; background: #0b0d0f; touch-action: none; }
+  .stage { grid-area: stage; position: relative; overflow: hidden; border-radius: 12px; background: #0b0d0f; touch-action: pan-y; }
+  .stage.zoomed { touch-action: none; }
   .track { position: absolute; inset: 0; display: flex; transition: transform 0.5s cubic-bezier(.2,.8,.2,1); }
   .track.dragging { transition: none; }
   .slide { flex: 0 0 100%; position: relative; overflow: hidden; border-radius: 0; border: 0 !important; background: #0b0d0f; }
@@ -192,21 +195,31 @@ body {
   .btn:disabled { opacity: 0.35; }
   #prev { left: 0.7rem; top: calc(50% - 1.8rem); }
   #next { right: 0.7rem; top: calc(50% - 1.8rem); }
+  .mapbox .btn { color: #fff; }
+  #rin { right: 0.7rem; top: 0.7rem; }
+  #rout { right: 0.7rem; top: calc(0.7rem + max(4.1rem, 50px)); }
   #zin { right: 0.7rem; top: 0.7rem; }
   #zout { right: 0.7rem; top: calc(0.7rem + max(4.1rem, 50px)); }
-  .on-radar #next, .on-radar #zin, .on-radar #zout { right: calc(34% + 0.7rem); }
   .dots { position: absolute; z-index: 600; left: 50%; transform: translateX(-50%); top: 0.9rem; display: flex; gap: 0.5rem; padding: 0.35rem 0.6rem; border-radius: 99px; background: rgba(0,0,0,0.35); pointer-events: none; }
   .dots i { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: rgba(255,255,255,0.4); }
   .dots i.on { background: #fff; }
-  .on-radar .dots { display: none; }
 
   /* ---------- radar + rain ---------- */
-  .radar { display: grid; grid-template-columns: 66% 34%; }
+  .rainwrap { padding: 0 0.8rem 0.8rem; }
+  .rainwrap h1 { font-size: 1.45rem; line-height: 2.2rem; height: 2.3rem; margin: 0 0.4rem; font-weight: 700; display: flex; justify-content: space-between; }
+  .rainwrap h1 small { font-size: 1.1rem; font-weight: 500; opacity: 0.7; }
+  .radar { position: relative; display: grid; grid-template-columns: 68% 32%; height: min(88vh, 60rem); border-radius: 12px; overflow: hidden; background: #0b0d0f; }
   .radar .mapbox { position: relative; }
-  .radar .leaflet-container { background: #1b1d20 !important; }
+  .radar .leaflet-container { background: #d4dadc !important; }
+  .rainlayer { transition: opacity 0.3s linear; }
   .frame { position: absolute; z-index: 500; left: 0.8rem; top: 0.8rem; font-size: 1.7rem; font-weight: 700; background: rgba(0,0,0,0.65); padding: 0.3rem 0.8rem; border-radius: 10px; }
-  .line { position: absolute; z-index: 500; left: 0.8rem; right: 0.8rem; bottom: 1.3rem; display: flex; gap: 3px; background: rgba(0,0,0,0.65); border-radius: 10px; padding: 0.4rem; }
-  .line button { flex: 2; border: 0; background: rgba(255,255,255,0.16); border-radius: 6px; min-height: 2.4rem; padding: 0; font-size: 1.1rem; font-weight: 650; }
+  .ctl { position: absolute; z-index: 500; left: 0.8rem; right: 0.8rem; bottom: 1.3rem; display: flex; gap: 0.5rem; }
+  .play { width: 3.6rem; min-width: 44px; border: 0; border-radius: 10px; background: rgba(0,0,0,0.65); color: #fff; padding: 0; display: grid; place-items: center; }
+  .play svg { width: 1.6rem; height: 1.6rem; fill: currentColor; } .play .b, .play.playing .a { display: none; } .play.playing .b { display: block; }
+  .key { position: absolute; z-index: 500; left: 0.8rem; top: 4.4rem; background: rgba(0,0,0,0.65); border-radius: 10px; padding: 0.35rem 0.7rem 0.45rem; font-size: 0.9rem; }
+  .key div { display: flex; justify-content: space-between; } .key span { display: flex; margin-top: 0.2rem; } .key i { width: 0.8rem; height: 0.6rem; }
+  .line { flex: 1; display: flex; gap: 3px; background: rgba(0,0,0,0.65); border-radius: 10px; padding: 0.4rem; }
+  .line button { flex: 2; min-width: 0; color: #fff; border: 0; background: rgba(255,255,255,0.16); border-radius: 6px; min-height: 2.4rem; padding: 0; font-size: 1.1rem; font-weight: 650; }
   .line button.minor { flex: 1; }
   .line button.fc { background: rgba(90,170,255,0.28); }
   .line button.on { background: #fff; color: #000; }
@@ -223,13 +236,13 @@ body {
 
   /* ---------- clock + ratings ---------- */
   .side { grid-area: side; display: flex; flex-direction: column; gap: 0.8rem; min-height: 0; }
-  .clockbox .clock { font-size: 5.6rem; font-weight: 700; letter-spacing: -0.045em; line-height: 0.9; }
+  .clockbox .clock { font-size: 5rem; font-weight: 700; letter-spacing: -0.045em; line-height: 0.9; }
   .clockbox .date { font-size: 1.3rem; margin-top: 0.4rem; }
   .clockbox .rainline { font-size: 1.2rem; margin-top: 0.3rem; opacity: 0.8; }
   .ratings { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 0.8rem; }
-  .rate { position: relative; background: #14181c; border-radius: 12px; padding: 0.7rem 1rem; display: flex; flex-direction: column; justify-content: center; gap: 0.3rem; overflow: hidden; --m: #5aaaff; }
+  .rate { position: relative; background: #14181c; border-radius: 12px; padding: 0.5rem 1rem; display: flex; flex-direction: column; justify-content: center; gap: 0.3rem; overflow: hidden; --m: #5aaaff; }
   .rate .label { color: inherit; opacity: 0.8; text-transform: none; letter-spacing: 0; font-size: 1.15rem; }
-  .rate .v { font-size: 3.4rem; font-weight: 700; letter-spacing: -0.03em; line-height: 0.95; }
+  .rate .v { font-size: 3.1rem; font-weight: 700; letter-spacing: -0.03em; line-height: 0.95; }
   .rate .v small { font-size: 0.4em; font-weight: 600; opacity: 0.65; letter-spacing: 0; margin-left: 0.15em; }
   .rate .why, .rate .next { font-size: 1.1rem; line-height: 1.2; }
   .rate .next { opacity: 0.7; }
@@ -261,20 +274,17 @@ body {
   /* ---------- upright phone or tablet ---------- */
   @media (orientation: portrait) {
     :root { font-size: min(3.7vw, 1.95vh); }
-    body { display: flex; flex-direction: column; padding: 0.8rem 0 calc(0.6rem + env(safe-area-inset-bottom, 0px)); gap: 0.8rem; }
+    .screen { display: flex; flex-direction: column; padding: 0.8rem 0 0.3rem; gap: 0.8rem; }
     .side { display: contents; }
     .clockbox { order: 1; padding: 0 1.1rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; }
     .clockbox .clock { font-size: 4.2rem; }
     .clockbox .date, .clockbox .rainline { font-size: 1.05rem; margin: 0; }
     .clockbox .rainline { flex-basis: 100%; margin-top: 0.3rem; }
     .stage { order: 2; flex: none; width: 100%; aspect-ratio: 16 / 9; border-radius: 0; }
-    .stage.on-radar { aspect-ratio: auto; flex: 1 1 0; }
     .ratings { order: 3; flex: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 0.5rem; padding: 0 0.7rem; }
     .rate { padding: 0.6rem 0.7rem; justify-content: flex-start; }
     #zin { right: calc(0.7rem + 50px); top: 0.5rem; } #zout { top: 0.5rem; }
     .btn { width: 44px; height: 44px; } #prev, #next { top: calc(50% - 22px); }
-    .on-radar #zin { right: calc(38% + 0.5rem + 50px); }
-    .on-radar .frame { top: calc(1rem + 44px); }
     .dots { left: 0.8rem; transform: none; top: 1.6rem; }
     .rate .label { font-size: 0.95rem; white-space: normal; line-height: 1.15; min-height: 2.3em; align-items: flex-start; }
     .rate .v { font-size: 3.2rem; }
@@ -283,19 +293,20 @@ body {
     .readings { grid-template-columns: 1fr 1.25fr; gap: 1.2rem 1rem; justify-content: stretch; }
     .rd .v { font-size: 3.1rem; } .rd .s { font-size: 1.1rem; }
     .wind-arrow { width: 2.2rem; height: 2.2rem; } .wind-arrow .ico { width: 1.5rem; height: 1.5rem; }
-    .radar { grid-template-columns: 62% 38%; }
-    .on-radar #next, .on-radar #zout { right: calc(38% + 0.5rem); }
-    .frame { font-size: 1.1rem; left: 0.5rem; top: 0.5rem; }
-    .line { left: 0.4rem; right: 0.4rem; } .line button { font-size: 0.72rem; } .line button.minor { flex: 0.6; }
-    .rain { padding: 0.6rem 0.7rem; } .rain h2 { font-size: 1.05rem; margin-bottom: 0.4rem; } .rows { font-size: 0.9rem; }
-    .row { grid-template-columns: 2.9em 1fr 2.6em; gap: 0.3rem; }
+    .rainwrap { padding: 0 0 calc(0.8rem + env(safe-area-inset-bottom, 0px)); } .rainwrap h1 { margin: 0 1.1rem; font-size: 1.25rem; } .rainwrap h1 small { font-size: 0.95rem; }
+    .radar { grid-template-columns: 1fr; grid-template-rows: min(105vw, 62vh) auto; height: auto; border-radius: 0; }
+    .frame { font-size: 1.3rem; }
+    .key { top: 3.8rem; }
+    .ctl { left: 0.4rem; right: 0.4rem; gap: 0.3rem; } .line { padding: 0.3rem; gap: 2px; } .line button { font-size: 0.82rem; } .line button.minor { flex: 0.45; }
+    .rain { padding: 1rem 1.1rem; } .rows { grid-auto-rows: 2.3rem; }
   }
   /* phone on its side: wide but very short */
-  @media (orientation: landscape) and (min-aspect-ratio: 19/10) { body { grid-template-columns: minmax(0, 1fr) 25rem; } .clockbox .clock { font-size: 4.4rem; } .rate { padding: 0.4rem 1rem; gap: 0.2rem; } .rate .v { font-size: 3rem; } }
+  @media (orientation: landscape) and (min-aspect-ratio: 19/10) { .screen { grid-template-columns: minmax(0, 1fr) 25rem; } .clockbox .clock { font-size: 4.4rem; } .rate { padding: 0.4rem 1rem; gap: 0.2rem; } .rate .v { font-size: 3rem; } }
   @media (prefers-reduced-motion: reduce) { .track, .zoomer { transition: none; } }
 </style>
 </head>
 <body>
+<main class="screen">
 <div class="stage" id="stage">
   <div class="track" id="track"></div>
   <button class="btn" id="prev" aria-label="Previous picture"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
@@ -310,7 +321,7 @@ body {
   <div class="ratings">
     <div class="rate" id="rBusy"></div>
     <div class="rate" id="rSurf" data-stale-of="marine"></div>
-    <div class="rate" id="rKite" data-stale-of="bay"></div>
+    <div class="rate" id="rKite" data-stale-of="kite"></div>
   </div>
 </div>
 
@@ -337,8 +348,21 @@ body {
       <div class="s val">Swell <b data-f="swellH">–</b> m · <b data-f="swellP">–</b> s</div>
     </div>
   </div>
-  <div class="ages">Weather <span data-age-of="weather"></span> · Sea <span data-age-of="marine"></span> · Bay wind <span data-age-of="bay"></span> · Radar <span data-age-of="radar"></span></div>
+  <div class="ages">Weather <span data-age-of="weather"></span> · Sea <span data-age-of="marine"></span> · Kite wind <span data-age-of="kite"></span> · Radar <span data-age-of="radar"></span></div>
 </div>
+</main>
+<section class="rainwrap">
+  <h1>Rain radar <small data-f="rainText"></small></h1>
+  <div class="radar" id="radar" data-stale-of="radar">
+    <div class="mapbox"><div class="map" id="map"></div><div class="frame" id="frame">Radar</div>
+      <div class="key"><div><b>Light</b><b>Heavy</b></div><span id="key"></span></div>
+      <button class="btn" id="rin" aria-label="Zoom map in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="btn" id="rout" aria-label="Zoom map out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <div class="ctl"><button class="play" id="play"><svg class="a" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><div class="line" id="line"></div></div>
+    </div>
+    <div class="rain"><h2>Rain, hour by hour</h2><div class="rows" id="rows"></div><small>Chance of rain each hour. The bar shows how heavy.</small></div>
+  </div>
+</section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 /*
@@ -363,7 +387,7 @@ body {
     // reality a few km back from the water.
     beach: { lat: num('lat', -33.95), lon: num('lon', 151.257) },
     inland: { lat: -33.92, lon: 151.2 },
-    bay: { lat: -33.99, lon: 151.2 },
+    kiteWind: { bay: { lat: -33.976, lon: 151.155 }, umina: { lat: -33.535, lon: 151.315 } },
     tz: 'Australia/Sydney',
     // Direction the beach faces (degrees). Maroubra faces roughly ESE.
     // Offshore wind blows FROM the opposite direction (land -> sea).
@@ -494,14 +518,20 @@ body {
         return { host: d.host, frames: (d.radar && d.radar.past || []).slice(-7) };
       },
     },
-    // Wind on Botany Bay itself (kite rating). The sea cell matters: the nearest land cell reads far lighter and gustier.
-    bay: {
-      label: 'Bay wind', interval: 15 * 60e3, staleAfter: 45 * 60e3, veryStaleAfter: 3 * 3600e3,
+    // Wind at the kite spots. Sea cells matter: the nearest land cell reads far lighter and gustier.
+    // Monterey and Yarra Bay fall in the same Botany Bay cell; Umina has its own.
+    kite: {
+      label: 'Kite wind', interval: 15 * 60e3, staleAfter: 45 * 60e3, veryStaleAfter: 3 * 3600e3,
       async fetch() {
-        const c = SD.config, v = 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code';
-        const d = await SD.fetchJSON(OM + '?' + q({ latitude: c.bay.lat, longitude: c.bay.lon, cell_selection: 'sea', timezone: c.tz, timeformat: 'unixtime', wind_speed_unit: 'kn', forecast_days: 2, current: v, hourly: v }));
-        const pick = (o) => ({ wind: o.wind_speed_10m, gust: o.wind_gusts_10m, dir: o.wind_direction_10m, code: o.weather_code });
-        return { current: pick(d.current), hourly: zipHourly(d.hourly).map((h) => Object.assign({ t: h.t }, pick(h))) };
+        const c = SD.config, areas = Object.keys(c.kiteWind), at = Object.values(c.kiteWind), v = 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code';
+        const d = await SD.fetchJSON(OM + '?' + q({ latitude: at.map((a) => a.lat).join(), longitude: at.map((a) => a.lon).join(), cell_selection: 'sea', timezone: c.tz, timeformat: 'unixtime', wind_speed_unit: 'kn', forecast_days: 2, current: v, hourly: v }));
+        if (!Array.isArray(d) || d.length !== areas.length) throw new Error('unexpected kite wind');
+        const pick = (h, i) => ({ wind: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], dir: h.wind_direction_10m[i], code: h.weather_code[i] });
+        const all = (fn) => Object.fromEntries(areas.map((a, k) => [a, fn(d[k])]));
+        return {
+          current: all((x) => pick(Object.fromEntries(Object.entries(x.current).map(([k, y]) => [k, [y]])), 0)),
+          hourly: d[0].hourly.time.map((t, i) => Object.assign({ t: t * 1000 }, all((x) => pick(x.hourly, i)))),
+        };
       },
     },
     // Forecast rain on a grid around Sydney, for the "+30 min" radar frames (RainViewer no longer offers a forecast).
@@ -1508,12 +1538,14 @@ body {
     kite: {
       wind: [[12, 0], [15, 0.4], [18, 1], [28, 1], [32, 0.4], [36, 0]],
       gust: [[1.3, 1], [1.8, 0.5]],                                             // gust / wind
-      angle: [[70, 1], [90, 0.8], [110, 0]],                                    // degrees between the wind and straight onshore
+      // facing: direction the beach looks out to, measured from the OpenStreetMap coastline.
+      // angle: degrees between the wind and straight onshore -> 0..1
       spots: [
-        { name: 'Kurnell', facing: 5 },
-        { name: 'Brighton', facing: 95 },
-        // Yarra Bay (facing ~235, for SW winds) is left out: Spots4Kite says Randwick Council bans kitesurfing there.
+        { name: 'Monterey', area: 'bay', facing: 106, angle: [[70, 1], [90, 0]] },              // the owner's spot: onshore and side-onshore
+        { name: 'Yarra Bay', area: 'bay', facing: 215, angle: [[25, 1], [45, 0.4], [60, 0]] },  // roughly onshore only
+        { name: 'Umina', area: 'umina', facing: 148, angle: [[25, 1], [45, 0.4], [60, 0]] },    // roughly onshore only; a drive, so it has to win clearly
       ],
+      uminaMargin: 2,
     },
   };
   // Straight-line interpolation through [x, y] points, flat beyond the ends.
@@ -1544,18 +1576,24 @@ body {
     return { score: 10 * size * power * wind * crowd, face, why: why.join(', ') };
   }
 
-  // o: { wind, gust, dir, code }
+  // o: { bay: { wind, gust, dir, code }, umina: { ... } }. Rates every spot and returns the best one.
   function kite(o) {
-    if (o.wind == null || o.dir == null) return null;
-    const p = PREFS.kite, w = Math.round(o.wind), from = SD.compass(o.dir);
-    if (o.code >= 95) return { score: 0, why: 'Thunderstorms' };
-    const spots = p.spots.map((s) => ({ name: s.name, f: curve(p.angle, angle(o.dir, s.facing)) })).sort((a, b) => b.f - a.f);
-    const best = spots[0], speed = curve(p.wind, o.wind), gust = curve(p.gust, o.gust / Math.max(1, o.wind));
+    const p = PREFS.kite, all = [];
+    for (const s of p.spots) {
+      const w = o[s.area];
+      if (!w || w.wind == null || w.dir == null) continue;
+      const storm = w.code >= 95, speed = curve(p.wind, w.wind), dir = curve(s.angle, angle(w.dir, s.facing)), gust = curve(p.gust, (w.gust || w.wind) / Math.max(1, w.wind));
+      all.push({ name: s.name, w, storm, speed, dir, gust, score: storm ? 0 : 10 * speed * dir * gust });
+    }
+    if (!all.length) return null;
+    const rank = (x) => x.score - (x.name === 'Umina' ? p.uminaMargin : 0);
+    const b = all.reduce((x, y) => (rank(y) > rank(x) ? y : x)), kn = `${Math.round(b.w.wind)} kn ${SD.compass(b.w.dir)}`;
     let why;
-    if (speed === 0) why = o.wind < 15 ? `${w} kn, too light` : `${w} kn, too strong`;
-    else if (best.f === 0) why = `${from} blows offshore`;
-    else why = `${best.name}, ${w} kn ${from}` + (gust < 0.8 ? ', gusty' : '');
-    return { score: 10 * speed * best.f * gust, spot: best.f > 0 ? best.name : null, why };
+    if (b.score > 0) why = `${b.name}, ${kn}${b.gust < 0.8 ? ', gusty' : ''}`;
+    else if (b.storm) why = 'Thunderstorms';
+    else if (b.speed === 0) why = `${kn}, too ${b.w.wind < 15 ? 'light' : 'strong'}`;
+    else why = `${kn}, wrong direction`;
+    return { score: b.score, spot: b.score > 0 ? b.name : null, why };
   }
 
   // Best daylight hour still to come: today's if there is any daylight left, otherwise tomorrow's.
@@ -1604,42 +1642,87 @@ body {
 </script>
 <script>
 /*
- * Radar slide: the last hour of measured radar, then two hours of forecast rain, labelled relative to now
- * (-30 min, Now, +30 min). Tiles, animation and the forecast grid only run while the slide is on screen.
+ * Radar section: the last hour of measured radar, then two hours of forecast rain, labelled relative to now
+ * (-30 min, Now, +30 min). Tiles, animation and the forecast grid only run while the section is on screen.
  */
 (function () {
   'use strict';
   const SD = window.SD;
-  const AHEAD = [30, 60, 90, 120];
+  const AHEAD = [15, 30, 45, 60, 75, 90, 105, 120];
   const rel = (m) => (m === 0 ? 'Now' : (m < 0 ? '−' : '+') + Math.abs(m));
 
-  // Forecast grid at one time -> small smooth picture. mm per 15 min in, colours roughly match the radar's.
+  // The Bureau of Meteorology's radar colours: [rain rate in mm/h from, colour]
+  const BOM = [[0.2, 0xf5f5ff], [0.5, 0xb4b4ff], [1.5, 0x7878ff], [2.5, 0x1414ff], [4, 0x00d8c3], [6, 0x009690], [10, 0x006666], [15, 0xffff00],
+    [20, 0xffc800], [35, 0xff9600], [50, 0xff6400], [80, 0xff0000], [120, 0xc80000], [200, 0x780000], [360, 0x280000]];
+  function bomColour(mm) { let c = -1; for (const [from, col] of BOM) { if (mm < from) break; c = col; } return c; }
+  // RainViewer's free tiles come in one colour scheme only. This is its published table for 15..65 dBZ,
+  // used to turn each pixel back into a rain rate (Marshall-Palmer: Z = 200 R^1.6) and then into the BOM colour.
+  const RV = '88ddee,6cd1eb,51c5e8,36bae5,1baee2,00a3e0,009ad5,0091ca,0088bf,007fb4,0077aa,0070a3,00699c,006295,005b8e,005588,005180,004e78,004a70,004768,ffee00,ffe000,ffd200,ffc500,ffb700,ffaa00,ff9f00,ff9500,ff8b00,ff8100,ff4400,f23600,e62800,d91b00,cd0d00,c10000,a80000,8f0000,760000,5d0000,ffaaff,ff9fff,ff95ff,ff8bff,ff81ff,ff77ff,ff6cff,ff62ff,ff58ff,ff4eff,ffffff'.split(',');
+  const rate = (dbz) => Math.pow(Math.pow(10, dbz / 10) / 200, 1 / 1.6);
+  const lookup = new Map();
+  RV.forEach((hex, i) => { const k = parseInt(hex, 16); if (!lookup.has(k)) lookup.set(k, bomColour(rate(15 + i))); });
+  function toBom(r, g, b, a) {
+    if (a < 170) return -1;                       // below 12 dBZ (0.2 mm/h): BOM doesn't draw it
+    if (a < 255) return BOM[0][1];                // 12-14 dBZ
+    const k = (r << 16) | (g << 8) | b;
+    if (!lookup.has(k)) { // not in the table (shouldn't happen): use the closest colour
+      let best = 0, bd = Infinity;
+      RV.forEach((hex, i) => { const v = parseInt(hex, 16), d = ((v >> 16) - r) ** 2 + (((v >> 8) & 255) - g) ** 2 + ((v & 255) - b) ** 2; if (d < bd) { bd = d; best = i; } });
+      if (lookup.size < 2000) lookup.set(k, bomColour(rate(15 + best)));
+      return bomColour(rate(15 + best));
+    }
+    return lookup.get(k);
+  }
+  function recolour(ctx, w, h) {
+    const im = ctx.getImageData(0, 0, w, h), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const c = toBom(d[i], d[i + 1], d[i + 2], d[i + 3]);
+      if (c < 0) { d[i + 3] = 0; continue; }
+      d[i] = c >> 16; d[i + 1] = (c >> 8) & 255; d[i + 2] = c & 255; d[i + 3] = 255;
+    }
+    ctx.putImageData(im, 0, 0);
+  }
+  const radarLayer = (base) => {
+    const l = L.gridLayer({ maxNativeZoom: 7, maxZoom: 12, opacity: 0, zIndex: 5, className: 'rainlayer' });
+    l.createTile = (p, done) => {
+      const c = document.createElement('canvas'), img = new Image();
+      c.width = c.height = 256;
+      img.crossOrigin = 'anonymous';
+      img.onload = () => { try { const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); recolour(g, 256, 256); done(null, c); } catch (e) { done(e, c); } };
+      img.onerror = () => done(new Error('radar tile'), c);
+      img.src = `${base}/256/${p.z}/${p.x}/${p.y}/2/1_0.png`;
+      return c;
+    };
+    return l;
+  };
+
+  // Forecast grid at one time -> picture in the same colours. mm per 15 min in.
   function paint(g, k) {
-    const px = 12, size = (g.n - 1) * px + 1, c = document.createElement('canvas');
+    const px = 40, size = (g.n - 1) * px + 1, c = document.createElement('canvas');
     c.width = c.height = size;
     const ctx = c.getContext('2d'), im = ctx.createImageData(size, size);
-    const stops = [[0.1, [150, 215, 240, 0]], [0.4, [110, 190, 235, 170]], [2, [0, 120, 200, 210]], [8, [0, 60, 140, 230]], [20, [255, 220, 0, 240]], [50, [230, 40, 20, 250]]];
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       const gx = Math.min(g.n - 2, Math.floor(x / px)), gy = Math.min(g.n - 2, Math.floor(y / px)), fx = x / px - gx, fy = y / px - gy;
       const at = (i, j) => (g.mm[j * g.n + i][k] || 0) * 4; // mm per hour
       const v = (at(gx, gy) * (1 - fx) + at(gx + 1, gy) * fx) * (1 - fy) + (at(gx, gy + 1) * (1 - fx) + at(gx + 1, gy + 1) * fx) * fy;
-      if (v <= stops[0][0]) continue;
-      let s = 1; while (s < stops.length - 1 && v > stops[s][0]) s++;
-      const f = Math.min(1, (v - stops[s - 1][0]) / (stops[s][0] - stops[s - 1][0]));
-      for (let q = 0; q < 4; q++) im.data[(y * size + x) * 4 + q] = stops[s - 1][1][q] + (stops[s][1][q] - stops[s - 1][1][q]) * f;
+      const col = bomColour(v), i = (y * size + x) * 4;
+      if (col >= 0) { im.data[i] = col >> 16; im.data[i + 1] = (col >> 8) & 255; im.data[i + 2] = col & 255; im.data[i + 3] = 255; }
     }
     ctx.putImageData(im, 0, 0);
     return c.toDataURL();
   }
 
-  SD.radarSlide = function ({ map: el, label, line }) {
+  SD.radarColours = { BOM, bomColour, toBom };
+  SD.radarView = function ({ map: el, label, line, play }) {
     if (!window.L) { el.innerHTML = '<div class="radar-missing">Radar map library failed to load</div>'; return { show() {}, hide() {}, zoom() {} }; }
     const c = SD.config.beach;
-    const map = L.map(el, { zoomControl: false, fadeAnimation: false, zoomAnimation: false, keyboard: false, minZoom: 6, maxZoom: 11 }).setView([c.lat, c.lon], 8);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12, attribution: 'Tiles © Esri · Radar © RainViewer · Forecast Open-Meteo' }).addTo(map);
-    L.circleMarker([c.lat, c.lon], { radius: 7, weight: 3, color: '#fff', fillColor: '#e0452b', fillOpacity: 1 }).addTo(map);
+    const map = L.map(el, { zoomControl: false, fadeAnimation: false, zoomAnimation: false, keyboard: false, scrollWheelZoom: false, // leave the wheel and one-finger drags to page scrolling
+      dragging: !L.Browser.mobile, minZoom: 6, maxZoom: 11 }).setView([c.lat, c.lon], 8);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12, attribution: 'Tiles © Esri · Radar © RainViewer · Forecast Open-Meteo' }).addTo(map);
+    L.circleMarker([c.lat, c.lon], { radius: 7, weight: 3, color: '#fff', fillColor: '#111', fillOpacity: 1 }).addTo(map);
     const layers = new Map(); // key -> layer
-    let frames = [], pos = 0, hold = 0, timer = null, visible = false, pausedUntil = 0;
+    let frames = [], pos = 0, hold = 0, timer = null, visible = false, playing = true;
 
     function build() {
       const r = SD.state.radar && SD.state.radar.data, g = SD.state.raingrid && SD.state.raingrid.data, next = [];
@@ -1647,13 +1730,13 @@ body {
         const last = r.frames[r.frames.length - 1].time;
         // The newest radar picture is "now" (normally 5-15 min old). If the radar has stalled, say how old it really is.
         const late = Date.now() - last * 1000 > 25 * 60e3 ? Math.round((Date.now() - last * 1000) / 600e3) * 10 : 0;
-        r.frames.forEach((f) => next.push({ key: f.path, min: Math.round((f.time - last) / 600) * 10 - late, make: () => L.tileLayer(`${r.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`, { maxNativeZoom: 7, maxZoom: 12, opacity: 0, zIndex: 5 }) }));
+        r.frames.forEach((f) => next.push({ key: f.path, min: Math.round((f.time - last) / 600) * 10 - late, make: () => radarLayer(r.host + f.path) }));
       }
       if (g) AHEAD.forEach((m) => {
         const want = Date.now() + m * 60e3, k = g.times.findIndex((t) => Math.abs(t - want) <= 7.5 * 60e3);
         if (k < 0) return; // forecast too old to reach this far
         const e = g.left + g.step * (g.n - 1), s = g.top - g.step * (g.n - 1);
-        next.push({ key: 'f' + g.times[k], min: m, forecast: true, make: () => L.imageOverlay(paint(g, k), [[s, g.left], [g.top, e]], { opacity: 0, zIndex: 5 }) });
+        next.push({ key: 'f' + g.times[k], min: m, forecast: true, make: () => L.imageOverlay(paint(g, k), [[s, g.left], [g.top, e]], { opacity: 0, zIndex: 5, className: 'rainlayer' }) });
       });
       const keep = new Set(next.map((f) => f.key)), was = frames[pos] && frames[pos].min;
       for (const [k, l] of layers) if (!keep.has(k)) { map.removeLayer(l); layers.delete(k); }
@@ -1666,18 +1749,26 @@ body {
     function display(i) {
       if (!frames.length) { label.textContent = 'Waiting for radar'; return; }
       pos = (i + frames.length) % frames.length;
-      frames.forEach((f, k) => layers.get(f.key).setOpacity(k === pos ? 0.75 : 0));
+      frames.forEach((f, k) => layers.get(f.key).setOpacity(k === pos ? 0.8 : 0));
       const f = frames[pos];
       label.textContent = rel(f.min) + (f.min ? ' min' : '') + (f.forecast ? ' · forecast' : '');
       [...line.children].forEach((b, k) => b.classList.toggle('on', k === pos));
     }
     function step() {
-      if (Date.now() < pausedUntil) return;
-      if (frames[pos] && (frames[pos].min === 0 || pos === frames.length - 1) && hold++ < 3) return; // linger on now and on the end
+      if (!playing) return;
+      if (pos === frames.length - 1 && hold++ < 3) return; // hold the last frame, then start again
       hold = 0;
       display(pos + 1);
     }
-    line.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pausedUntil = Date.now() + 30e3; hold = 0; display(+b.dataset.i); } });
+    let resume = 0;
+    function setPlaying(p) {
+      playing = p; hold = 0;
+      play.classList.toggle('playing', p); play.setAttribute('aria-label', p ? 'Pause' : 'Play');
+      clearTimeout(resume); if (!p) resume = setTimeout(() => setPlaying(true), 5 * 60e3); // nobody will press play on a kitchen wall
+    }
+    play.addEventListener('click', () => setPlaying(!playing));
+    line.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setPlaying(false); display(+b.dataset.i); } });
+    setPlaying(true);
     ['radar', 'raingrid'].forEach((k) => SD.on(k, () => visible && build()));
     window.addEventListener('resize', () => map.invalidateSize());
     SD.sources.raingrid.active = () => visible;
@@ -1690,7 +1781,7 @@ body {
         map.invalidateSize();
         build();
         if (SD.ageOf('raingrid') > SD.sources.raingrid.interval) SD.refresh('raingrid');
-        clearInterval(timer); timer = setInterval(step, 800);
+        clearInterval(timer); timer = setInterval(step, 500);
       },
       hide() { visible = false; clearInterval(timer); },
       zoom(d) { map.setZoom(map.getZoom() + d); },
@@ -1704,17 +1795,15 @@ body {
   const qs = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
   const MAROUBRA = ['maroubra_north', 'maroubra_south'];
   const CAMS = (qs.get('cams') || 'maroubra_north,maroubra_south,malabar_beach,little_bay,yarrabay_beach').split(',').filter((c) => SD.CAMS[c]);
-  const SLIDES = [...CAMS, 'radar'], N = SLIDES.length, RADAR = N - 1;
+  const N = CAMS.length;
   const stage = $('stage'), track = $('track');
   let idx = 0, home = 0, lastTouch = Date.now();
   const store = (k, v) => { try { localStorage.setItem('sd:v1:' + k, v); } catch (e) {} };
 
   track.innerHTML = CAMS.map(() => `
     <section class="card cam slide"><div class="zoomer"><img class="cam-a" alt=""><img class="cam-b" alt=""></div>
-      <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status></span></div></section>`).join('') + `
-    <section class="slide radar" data-stale-of="radar"><div class="mapbox"><div class="map" id="map"></div><div class="frame" id="frame">Radar</div><div class="line" id="line"></div></div>
-      <div class="rain"><h2>Rain, hour by hour</h2><div class="rows" id="rows"></div><small>Chance of rain each hour. The bar shows how heavy.</small></div></section>`;
-  $('dots').innerHTML = SLIDES.map(() => '<i></i>').join('');
+      <div class="cam-bar"><span class="cam-name" data-cam-label></span><span class="cam-status" data-cam-status></span></div></section>`).join('');
+  $('dots').innerHTML = CAMS.map(() => '<i></i>').join('');
   const slides = [...track.children];
 
   SD.W.bindAll();
@@ -1723,18 +1812,24 @@ body {
     refreshMs: () => (i === idx ? SD.config.camRefreshMs : 5 * 60e3),
     onImage: SD.crowd.read,
   }));
-  const radar = SD.radarSlide({ map: $('map'), label: $('frame'), line: $('line') });
+
+  // ---------------------------------------------------------------- radar section: only runs while it's scrolled into view
+  const radar = SD.radarView({ map: $('map'), label: $('frame'), line: $('line'), play: $('play') });
+  $('key').innerHTML = SD.radarColours.BOM.map(([, c]) => `<i style="background:#${c.toString(16).padStart(6, '0')}"></i>`).join('');
+  $('rin').onclick = () => radar.zoom(1);
+  $('rout').onclick = () => radar.zoom(-1);
+  if (radar.map) { const lim = () => { const z = radar.map.getZoom(); $('rin').disabled = z >= radar.map.getMaxZoom(); $('rout').disabled = z <= radar.map.getMinZoom(); }; radar.map.on('zoomend', lim); lim(); }
+  new IntersectionObserver((e) => (e[e.length - 1].isIntersecting ? radar.show() : radar.hide()), { threshold: 0.1 }).observe($('map'));
 
   // ---------------------------------------------------------------- moving between pictures
   function go(i, byUser) {
     const changed = idx !== (i + N) % N;
     idx = (i + N) % N;
-    if (byUser) { home = idx; lastTouch = Date.now(); store('slide', SLIDES[idx]); }
+    if (byUser) { home = idx; lastTouch = Date.now(); store('slide', CAMS[idx]); }
     if (changed) zoomTo(1);
     track.style.transform = `translateX(${-100 * idx}%)`;
-    stage.classList.toggle('on-radar', idx === RADAR);
     [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === idx));
-    if (idx === RADAR) radar.show(); else { radar.hide(); if (Date.now() - feeds[idx].health[CAMS[idx]].lastOk > 40e3) feeds[idx].poll(); }
+    if (Date.now() - feeds[idx].health[CAMS[idx]].lastOk > 40e3) feeds[idx].poll();
     zoomButtons();
     ratings();
   }
@@ -1748,7 +1843,6 @@ body {
   // ---------------------------------------------------------------- zoom (cams: 1x to 4x, drag to look around)
   let zoom = 1, px = 0, py = 0;
   function zoomTo(z, x = px, y = py) {
-    if (idx === RADAR) return;
     zoom = Math.min(4, Math.max(1, z));
     const el = slides[idx].querySelector('.zoomer'), mx = (stage.clientWidth * (zoom - 1)) / 2, my = (stage.clientHeight * (zoom - 1)) / 2;
     px = Math.min(mx, Math.max(-mx, x)); py = Math.min(my, Math.max(-my, y));
@@ -1756,23 +1850,22 @@ body {
     el.style.transform = zoom === 1 ? '' : `translate(${px}px, ${py}px) scale(${zoom})`;
     zoomButtons();
   }
-  function zoomBy(d) { lastTouch = Date.now(); if (idx === RADAR) { radar.zoom(d); setTimeout(zoomButtons, 50); } else { const f = d > 0 ? 1.5 : 1 / 1.5, z = zoom * f; zoomTo(z < 1.1 ? 1 : z, px * f, py * f); } }
+  function zoomBy(d) { lastTouch = Date.now(); const f = d > 0 ? 1.5 : 1 / 1.5, z = zoom * f; zoomTo(z < 1.1 ? 1 : z, px * f, py * f); }
   function zoomButtons() {
-    const m = radar.map, r = idx === RADAR && m;
-    $('zin').disabled = r ? m.getZoom() >= m.getMaxZoom() : zoom >= 4;
-    $('zout').disabled = r ? m.getZoom() <= m.getMinZoom() : zoom <= 1;
+    $('zin').disabled = zoom >= 4;
+    $('zout').disabled = zoom <= 1;
+    stage.classList.toggle('zoomed', zoom > 1); // while zoomed, a finger moves the picture instead of scrolling the page
   }
   $('zin').onclick = () => zoomBy(1);
   $('zout').onclick = () => zoomBy(-1);
-  if (radar.map) radar.map.on('zoomend', zoomButtons);
 
-  // Touch: swipe to change picture; when zoomed in, drag to look around; two fingers to zoom. The map handles its own touches.
+  // Touch: swipe to change picture; when zoomed in, drag to look around; two fingers to zoom.
   const pts = new Map(); let start = null;
   const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const begin = () => { const p = [...pts.values()][0]; start = { x: p.x, y: p.y, px, py, zoom, d: pts.size === 2 ? spread() : 0 }; };
   stage.addEventListener('dragstart', (e) => e.preventDefault());
   stage.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button, .mapbox') || pts.size === 2) return;
+    if (e.target.closest('button') || pts.size === 2) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); begin(); track.classList.add('dragging');
   });
   window.addEventListener('pointermove', (e) => {
@@ -1805,12 +1898,11 @@ body {
   }
   const busyWord = (s) => (s < 1.5 ? 'Nearly empty' : s < 3.5 ? 'Quiet' : s < 5.5 ? 'Some people' : s < 7.5 ? 'Busy' : s < 9 ? 'Very busy' : 'Packed');
   // Upcoming best hour, unless right now is already as good.
-  const bestText = (b, cur) => (b && cur && !b.tomorrow && Math.round(b.score) <= Math.round(cur.score) ? (b.score >= 4 ? 'As good as it gets today' : 'No better later today') : b ? `Best ${b.tomorrow ? 'tomorrow' : 'today'}: ${Math.round(b.score)} at ${SD.fmtTimeShort(b.t)}` : '');
+  const bestText = (b, cur) => (b && cur && !b.tomorrow && Math.round(b.score) <= Math.round(cur.score) ? (b.score >= 4 ? 'As good as it gets today' : 'No better later today') : b ? `Best ${b.tomorrow ? 'tomorrow' : 'today'}: ${Math.round(b.score)} at ${SD.fmtTimeShort(b.t)}${b.spot && !(cur && cur.spot === b.spot) ? ', ' + b.spot : ''}` : '');
   function ratings() {
-    const now = Date.now(), w = SD.state.weather && SD.state.weather.data, m = SD.state.marine && SD.state.marine.data, bay = SD.state.bay && SD.state.bay.data;
-    const cam = idx === RADAR ? null : CAMS[idx];
-    const b = SD.crowd.busy(cam || MAROUBRA);
-    card('rBusy', 'Busy · ' + (cam ? SD.CAMS[cam] : 'Maroubra'), b.score == null ? b : { score: b.score, why: busyWord(b.score) }, '', true);
+    const now = Date.now(), w = SD.state.weather && SD.state.weather.data, m = SD.state.marine && SD.state.marine.data, kite = SD.state.kite && SD.state.kite.data;
+    const cam = CAMS[idx], b = SD.crowd.busy(cam);
+    card('rBusy', 'Busy · ' + SD.CAMS[cam], b.score == null ? b : { score: b.score, why: busyWord(b.score) }, '', true);
 
     const today = w && w.daily.find((d) => SD.localDateKey(d.t) === SD.localDateKey(now));
     const dark = today && (now < today.sunrise - 1800e3 || now > today.sunset + 900e3);
@@ -1820,13 +1912,13 @@ body {
       const cur = dark ? night : SD.rate.surf(o);
       card('rSurf', 'Surf for you · Maroubra', cur, bestText(SD.rate.best(SD.rate.surfHours(m, w), w.daily, SD.rate.surf, now), dark ? null : cur));
     } else card('rSurf', 'Surf for you · Maroubra');
-    if (bay) {
-      const cur = dark ? night : SD.rate.kite(bay.current);
-      card('rKite', 'Kiting · Botany Bay', cur, w ? bestText(SD.rate.best(bay.hourly, w.daily, SD.rate.kite, now), dark ? null : cur) : '');
-    } else card('rKite', 'Kiting · Botany Bay');
+    if (kite) {
+      const cur = dark ? night : SD.rate.kite(kite.current);
+      card('rKite', 'Kiting for you', cur, w ? bestText(SD.rate.best(kite.hourly, w.daily, SD.rate.kite, now), dark ? null : cur) : '');
+    } else card('rKite', 'Kiting for you');
   }
   SD.crowd.onChange = ratings;
-  ['weather', 'marine', 'bay'].forEach((k) => SD.on(k, ratings));
+  ['weather', 'marine', 'kite'].forEach((k) => SD.on(k, ratings));
 
   // ---------------------------------------------------------------- rain for the rest of the day
   SD.on('weather', (w) => {
@@ -1844,18 +1936,16 @@ body {
   SD.onTick(() => {
     if (pts.size) return;
     if (rotateMs && Date.now() - lastTouch > rotateMs) { lastTouch = Date.now(); home = (idx + 1) % N; return go(home); }
-    if (home !== RADAR) {
-      // Picked cam is down: show the next working one, and come back when it recovers.
-      const good = (i) => feeds[i].ok();
-      if (idx !== home && good(home)) return go(home);
-      if (idx !== RADAR && !good(idx) && feeds[idx].allDown) { for (let k = 1; k < CAMS.length; k++) { const i = (idx + k) % CAMS.length; if (good(i)) return go(i); } }
-    }
+    // Picked cam is down: show the next working one, and come back when it recovers.
+    const good = (i) => feeds[i].ok();
+    if (idx !== home && good(home)) return go(home);
+    if (!good(idx) && feeds[idx].allDown) { for (let k = 1; k < CAMS.length; k++) { const i = (idx + k) % CAMS.length; if (good(i)) return go(i); } }
     ratings();
   });
 
   let saved = null; try { saved = localStorage.getItem('sd:v1:slide'); } catch (e) {}
-  SD.boot({ sources: ['weather', 'inland', 'marine', 'bay', 'radar', 'raingrid'] });
-  go(Math.max(0, SLIDES.indexOf(saved)), true);
+  SD.boot({ sources: ['weather', 'inland', 'marine', 'kite', 'radar', 'raingrid'] });
+  go(Math.max(0, CAMS.indexOf(saved)), true);
   SD.W.healthPanel();
 })();
 </script>

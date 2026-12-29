@@ -59,9 +59,10 @@ It can include other nearby beaches too.
 - Git: commit everything straight to `main`. Don't create new branches (owner's instruction, 29 Dec 2026).
 - The site is live on GitHub Pages: https://ludwikkranz.github.io/sun-dashboard/c.html. Every push to `main` deploys.
 - Claude artifacts block all outside requests, so the live dashboard can't run there.
-- Session 4 (29 Dec 2026), owner's requests: Version C shows **one picture at a time** with left/right arrows (Maroubra North, South, Malabar, Little Bay, Yarra Bay, radar), zoom, radar times relative to now (-60 to +120 min), hourly rain beside the radar, and ratings for crowds, surf and kiting.
+- Session 4 (29 Dec 2026), owner's requests: Version C shows **one picture at a time** with left/right arrows (Maroubra North, South, Malabar, Little Bay, Yarra Bay), zoom, radar times relative to now (-60 to +120 min), hourly rain beside the radar, and ratings for crowds, surf and kiting.
 - Owner's surf profile: catches green waves; ideal is waist to chest high; put off by chop, big or powerful waves, and crowds. Kiting: 18-28 kn. **Keep asking for feedback** on the ratings and tune `PREFS` in `js/ratings.js`.
-- Kiting at Yarra Bay is reportedly banned (Spots4Kite; not confirmed by the council), so it isn't rated.
+- Kite spots (owner): **Monterey** (186 The Grand Parade, Botany Bay; onshore and side-onshore), **Yarra Bay** and perhaps **Umina** (both roughly onshore only). Kurnell is too far. Spots4Kite says kiting is banned at Yarra Bay; not confirmed by the council.
+- Session 5: the page scrolls. The radar is its own section below the first screen, separate from the cams, in BOM's colours with a play button. The data stays RainViewer's.
 - Next: the owner tests C on a real screen, then we pick the device.
 
 ## Environment needed for the next session

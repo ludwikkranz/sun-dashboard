@@ -50,10 +50,11 @@ async function mock(page, world) {
       return json(Array.from({ length: n }, (_, i) => ({ minutely_15: { time: Array.from({ length: 13 }, (_, k) => t0 + k * 900), precipitation: Array(13).fill(i % 8 < 3 ? 1 : 0) } })));
     }
     if (url.includes('cell_selection=sea') && !url.includes('marine')) { // Botany Bay wind, in knots
-      hit('bay');
+      hit('kite');
       const w = JSON.parse(fs.readFileSync(path.join(FIX, 'weather.json'))), kn = (v) => (Array.isArray(v) ? v.map((x) => x / 1.852) : v / 1.852);
       const conv = (o) => ({ time: o.time, wind_speed_10m: kn(o.wind_speed_10m), wind_gusts_10m: kn(o.wind_gusts_10m), wind_direction_10m: o.wind_direction_10m, weather_code: o.weather_code });
-      return json({ current: conv(w.current), hourly: conv(w.hourly) });
+      const one = { current: conv(w.current), hourly: conv(w.hourly) };
+      return json([one, one]);
     }
     const land = url.includes('cell_selection=land');
     hit(land ? 'inland' : 'weather');
@@ -149,7 +150,7 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
           const temp = await text(page, '[data-f="temp"]');
           assert(/^\d+$/.test(temp), 'temperature not rendered: ' + temp);
           assert(await page.$('.cam img.on'), 'no cam image shown');
-          const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2 || document.documentElement.scrollHeight > innerHeight + 2);
+          const overflow = await page.evaluate(() => { const m = document.querySelector('.screen'), d = m || document.documentElement; return document.documentElement.scrollWidth > innerWidth + 2 || d.scrollHeight > (m ? m.clientHeight : innerHeight) + 2 || (m && m.getBoundingClientRect().bottom > innerHeight); });
           assert(!overflow, 'page overflows the screen');
           // any text clipped inside cards?
           const clipped = await page.evaluate(() => [...document.querySelectorAll('.card .val, .card .label, .rd .v, .rd .s, .rate .label, .rate .why, .rate .next')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 2).map((e) => e.textContent.trim().slice(0, 30)));
@@ -262,13 +263,13 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
 
   console.log('\n3b. Version C: one picture at a time, radar, ratings');
   const shown = (page) => page.evaluate(() => { const i = Math.round(-parseFloat(document.querySelector('#track').style.transform.match(/-?[\d.]+/)[0]) / 100), s = document.querySelectorAll('#track > *')[i]; const l = s.querySelector('[data-cam-label]'); return l ? l.textContent : 'radar'; });
-  await check('C arrows step through all five cams and the radar, and wrap', async () => {
+  await check('C arrows step through all five cams, and wrap', async () => {
     const world = makeWorld();
     const { page, ctx } = await openPage(browser, 'c.html', { world });
     const seen = [await shown(page)];
-    for (let i = 0; i < 6; i++) { await page.click('#next'); seen.push(await shown(page)); }
-    assert(seen.join() === 'Maroubra North,Maroubra South,Malabar,Little Bay,Yarra Bay,radar,Maroubra North', seen.join());
-    await page.click('#prev'); assert((await shown(page)) === 'radar', 'left arrow did not wrap back to the radar');
+    for (let i = 0; i < 5; i++) { await page.click('#next'); seen.push(await shown(page)); }
+    assert(seen.join() === 'Maroubra North,Maroubra South,Malabar,Little Bay,Yarra Bay,Maroubra North', seen.join());
+    await page.click('#prev'); assert((await shown(page)) === 'Yarra Bay', 'left arrow did not wrap back');
     assert(!page.errors.length, page.errors.join('; '));
     await ctx.close();
   });
@@ -305,17 +306,21 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     const world = makeWorld();
     const { page, ctx } = await openPage(browser, 'c.html', { world });
     assert(!world.hits.raingrid, 'grid fetched while hidden');
-    await page.click('#prev'); await advance(page, world, 1500, 500); await page.waitForTimeout(300);
+    await page.mouse.move(400, 300); await page.mouse.wheel(0, 3000); await page.waitForTimeout(400); await advance(page, world, 1500, 500); await page.waitForTimeout(300);
+    assert(await page.evaluate(() => scrollY > 300), 'page did not scroll');
     const labels = await page.$$eval('#line button', (b) => b.map((x) => x.textContent).filter(Boolean));
     assert(labels.join() === '−60,−30,Now,+30,+60,+90,+120', labels.join());
-    await page.click('#line button:nth-last-child(4)');
+    await page.click('#line button[aria-label^="+30 "]');
     assert((await text(page, '#frame')) === '+30 min · forecast', await text(page, '#frame'));
     const w = () => page.$eval('.leaflet-image-layer', (e) => e.getBoundingClientRect().width);
-    const w0 = await w(); await page.click('#zin'); assert(Math.abs((await w()) / w0 - 2) < 0.1, 'map did not zoom');
+    const w0 = await w(); await page.click('#rin'); assert(Math.abs((await w()) / w0 - 2) < 0.1, 'map did not zoom');
     assert((await page.$$('#rows .row')).length >= 7, 'no hourly rain');
-    for (const v of [[1280, 800], [412, 915]]) { await page.setViewportSize({ width: v[0], height: v[1] }); await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, `c-radar-${v[0]}.png`) }); }
+    for (const v of [[1280, 800], [412, 915]]) { await page.setViewportSize({ width: v[0], height: v[1] }); await page.evaluate(() => scrollTo(0, 1e5)); await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, `c-radar-${v[0]}.png`) }); }
     const n = world.hits.raingrid;
-    await page.click('#next'); await advance(page, world, 65 * 60e3, 60e3);
+    assert(await page.$eval('#play', (e) => e.getAttribute('aria-label')) === 'Play', 'tapping a time should pause');
+    const f0 = await text(page, '#frame'); await advance(page, world, 3000, 500); assert((await text(page, '#frame')) === f0, 'moved while paused');
+    await page.click('#play'); await advance(page, world, 1500, 500); assert((await text(page, '#frame')) !== f0, 'did not play');
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); await advance(page, world, 65 * 60e3, 60e3);
     assert(world.hits.raingrid === n, 'grid still fetched after leaving the radar');
     assert(!page.errors.length, page.errors.join('; '));
     await ctx.close();
@@ -351,16 +356,18 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     const { page, ctx } = await openPage(browser, 'c.html', { world });
     const r = await page.evaluate(() => {
       const s = (o) => Math.round(SD.rate.surf(Object.assign({ swellH: 0.7, swellP: 9, swellDir: 110, wind: 5, windDir: 285, crowd: 2 }, o)).score);
-      const k = (wind, dir, gust) => Math.round(SD.rate.kite({ wind, dir, gust: gust || wind * 1.2, code: 1 }).score);
+      const kr = (wind, dir, gust, u) => { const w = { wind, dir, gust: gust || wind * 1.2, code: 1 }; return SD.rate.kite({ bay: w, umina: Object.assign({}, w, u) }); };
+      const k = (...a) => Math.round(kr(...a).score), sp = (...a) => kr(...a).spot;
       const now = Math.ceil(Date.now() / 3600e3) * 3600e3 - 1800e3, hr = (i, mm, p) => ({ t: now + 1800e3 + i * 3600e3, precipitation: mm, precipitation_probability: p });
       return {
         ideal: s({}), chop: s({ wind: 18, windDir: 105 }), big: s({ swellH: 2.2, swellP: 12 }), crowded: s({ crowd: 10 }), flat: s({ swellH: 0.05 }),
-        ne: k(22, 45), light: k(11, 45), gale: k(38, 45), west: k(22, 250), gusty: k(20, 45, 36),
+        ne: k(22, 45), light: k(11, 45), gale: k(38, 45), west: k(22, 290), spots: [sp(22, 45), sp(22, 106), sp(22, 180), sp(22, 225), sp(22, 290), sp(10, 160, 12, { wind: 22, gust: 26 }), sp(17, 170, 20, { wind: 18, gust: 20 })].join(), gusty: k(20, 45, 36),
         dry: SD.rate.rainText([hr(0, 0, 5), hr(1, 0, 5)], now), later: SD.rate.rainText([hr(0, 0, 5), hr(1, 1, 80)], now), wet: SD.rate.rainText([hr(0, 1, 90), hr(1, 0, 5)], now),
       };
     });
     assert(r.ideal >= 9 && r.chop <= 3 && r.big <= 1 && r.crowded < r.ideal - 2 && r.flat === 0, JSON.stringify(r));
     assert(r.ne === 10 && r.light === 0 && r.gale === 0 && r.west === 0 && r.gusty < 7, JSON.stringify(r));
+    assert(r.spots === 'Monterey,Monterey,Monterey,Yarra Bay,,Umina,Monterey', r.spots);
     assert(/^No rain/.test(r.dry) && /from/.test(r.later) && /until/.test(r.wet), JSON.stringify(r));
     await ctx.close();
   });
@@ -380,10 +387,19 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     await ctx.close();
   });
 
+  await check('C radar colours: RainViewer pixels become BOM colours', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const r = await page.evaluate(() => { const h = (...a) => { const c = SD.radarColours.toBom(...a); return c < 0 ? 'none' : c.toString(16).padStart(6, '0'); }; return [h(0x82, 0x7b, 0x69, 0x49), h(0x88, 0xdd, 0xee, 255), h(0, 0x55, 0x88, 255), h(255, 0xee, 0, 255), h(0xc1, 0, 0, 255), h(255, 255, 255, 255)].join(); });
+    // 0 dBZ nothing, 15 dBZ 0.3 mm/h, 30 dBZ 2.7, 35 dBZ 5.6, 50 dBZ 49, 65 dBZ hail
+    assert(r === 'none,f5f5ff,1414ff,00d8c3,ff9600,280000', r);
+    await ctx.close();
+  });
+
   await check('C 12 h simulated run on the radar: nothing piles up', async () => {
     const world = makeWorld();
     const { page, ctx } = await openPage(browser, 'c.html', { world });
-    await page.click('#prev');
+    await page.evaluate(() => scrollTo(0, 1e5)); await page.waitForTimeout(400);
     const count = () => page.evaluate(() => ({ nodes: document.getElementsByTagName('*').length, urls: window.__urls.made - window.__urls.revoked }));
     await advance(page, world, 60 * 60e3, 30e3); const m1 = await count();
     await advance(page, world, 11 * 3600e3, 120e3); const m2 = await count();

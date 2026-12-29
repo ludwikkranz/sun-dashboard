@@ -6,7 +6,7 @@ A static web page that runs 24/7 on a screen in the kitchen. It shows live beach
 |---|---|---|
 | [`a.html`](a.html) | **Cam Hero**: big live cam with a column of numbers beside it, plus a wind forecast and radar | When the beach view is the point |
 | [`b.html`](b.html) | **Data Wall**: four huge numbers, wind and tide charts, two cams, radar | Reading from across the room |
-| [`c.html`](c.html) | **Version C** ⭐ (owner's pick): one picture at a time with arrows and zoom (Maroubra North, Maroubra South, Malabar, Little Bay, Yarra Bay, radar), 0-10 ratings for crowds, surf and kiting, plus temperature, wind in **knots**, UV and sea | The everyday screen |
+| [`c.html`](c.html) | **Version C** ⭐ (owner's pick): one cam at a time with arrows and zoom (Maroubra North, Maroubra South, Malabar, Little Bay, Yarra Bay), the rain radar below as you scroll, 0-10 ratings for crowds, surf and kiting, plus temperature, wind in **knots**, UV and sea | The everyday screen |
 
 `index.html` links to all three. Screenshots are in `docs/screenshots/`.
 
@@ -35,10 +35,16 @@ The ratings are about fun, **not safety**. The numbers to tweak are in `PREFS` i
 
 - **Busy (0-10)** is measured from the cam pictures in the browser (`js/crowd.js`): how much of the sand is covered by people, towels, tents and shade. It isn't a head count, and it doesn't see people in the water.
   - The scale starts from one real day (29 Dec 2026, a hot holiday afternoon). After 14 days each cam's own quiet and busy days take over, using up to 400 days of history. The history is stored per device.
-  - On the radar slide it shows the average of Maroubra North and South.
   - Weak spots: long evening shadows, seaweed, wet sand and rain on the lens. A cam that gets moved needs its sand outline redrawn.
 - **Surf for you** rates Maroubra for someone catching green waves who likes waist to chest high: wave size x swell period x wind x crowd. Wave size is estimated from the offshore swell (Komar-Gaughan formula). "Best today" is the best daylight hour left and ignores crowds, because those can't be forecast.
-- **Kiting** rates Botany Bay for 18-28 kn: wind speed x direction x gustiness, picking the better of Kurnell (N-facing) and Brighton-Le-Sands (E-facing). Yarra Bay is left out because Spots4Kite lists kitesurfing as banned there by Randwick Council. The council's own Yarra Bay page doesn't mention it, so check.
+- **Kiting** picks the best of three spots for 18-28 kn: wind speed x direction x gustiness.
+  - **Monterey** (186 The Grand Parade, faces 106°): the owner's spot, good onshore and side-onshore.
+  - **Yarra Bay** (faces about 215°) and **Umina** (faces about 148°): roughly onshore only. Umina is a drive, so it has to score 2 points more to be suggested.
+  - Directions were measured from the OpenStreetMap coastline. Spots4Kite lists kitesurfing as banned at Yarra Bay by Randwick Council; the council's own page doesn't mention it, so check.
+
+## Radar (Version C, below the first screen)
+
+It uses the Bureau of Meteorology's radar colours on a light map, but **the data is RainViewer's**, because BOM's terms don't allow reusing its feed. RainViewer's tiles come in one colour scheme, so `js/radar.js` converts each pixel back to a rain rate with RainViewer's published table and recolours it. The palette and thresholds are from general knowledge of BOM's radar legend, not from a BOM specification. It plays by itself, pauses when you tap a time, and starts again after 5 minutes. It only runs while it's on screen.
 
 ## Data sources (verified 3 Dec 2026)
 
@@ -46,7 +52,7 @@ The ratings are about fun, **not safety**. The numbers to tweak are in `PREFS` i
 |---|---|---|---|---|---|
 | Weather, wind, UV, sun times | Open-Meteo forecast | no | ✅ `*` | 10 min | See "temperature caveat" below |
 | Inland temperature, conditions | Open-Meteo (land cell ~8 km inland) | no | ✅ | 15 min | The sea cell reported fog on a sunny beach, so the conditions label uses land |
-| Botany Bay wind | Open-Meteo (sea cell) | no | ✅ | 15 min | The nearest land cell reads far lighter and gustier |
+| Kite wind (Botany Bay, Umina) | Open-Meteo (sea cell) | no | ✅ | 15 min | The nearest land cell reads far lighter and gustier |
 | Rain forecast map (+30 to +120 min) | Open-Meteo, 8x8 grid | no | ✅ | 30 min | Only while the radar is showing: 64 calls each time, and the free limit is 10,000 a day |
 | Swell, waves, water temp, tide | Open-Meteo Marine | no | ✅ | 30 min | Tide comes from the model's sea level, not BOM tide tables |
 | Rain radar (last hour) | RainViewer | no | ✅ | 5 min | Free tier stops at **zoom 7**, so the map is upscaled |

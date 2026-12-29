@@ -22,12 +22,14 @@
     kite: {
       wind: [[12, 0], [15, 0.4], [18, 1], [28, 1], [32, 0.4], [36, 0]],
       gust: [[1.3, 1], [1.8, 0.5]],                                             // gust / wind
-      angle: [[70, 1], [90, 0.8], [110, 0]],                                    // degrees between the wind and straight onshore
+      // facing: direction the beach looks out to, measured from the OpenStreetMap coastline.
+      // angle: degrees between the wind and straight onshore -> 0..1
       spots: [
-        { name: 'Kurnell', facing: 5 },
-        { name: 'Brighton', facing: 95 },
-        // Yarra Bay (facing ~235, for SW winds) is left out: Spots4Kite says Randwick Council bans kitesurfing there.
+        { name: 'Monterey', area: 'bay', facing: 106, angle: [[70, 1], [90, 0]] },              // the owner's spot: onshore and side-onshore
+        { name: 'Yarra Bay', area: 'bay', facing: 215, angle: [[25, 1], [45, 0.4], [60, 0]] },  // roughly onshore only
+        { name: 'Umina', area: 'umina', facing: 148, angle: [[25, 1], [45, 0.4], [60, 0]] },    // roughly onshore only; a drive, so it has to win clearly
       ],
+      uminaMargin: 2,
     },
   };
   // Straight-line interpolation through [x, y] points, flat beyond the ends.
@@ -58,18 +60,24 @@
     return { score: 10 * size * power * wind * crowd, face, why: why.join(', ') };
   }
 
-  // o: { wind, gust, dir, code }
+  // o: { bay: { wind, gust, dir, code }, umina: { ... } }. Rates every spot and returns the best one.
   function kite(o) {
-    if (o.wind == null || o.dir == null) return null;
-    const p = PREFS.kite, w = Math.round(o.wind), from = SD.compass(o.dir);
-    if (o.code >= 95) return { score: 0, why: 'Thunderstorms' };
-    const spots = p.spots.map((s) => ({ name: s.name, f: curve(p.angle, angle(o.dir, s.facing)) })).sort((a, b) => b.f - a.f);
-    const best = spots[0], speed = curve(p.wind, o.wind), gust = curve(p.gust, o.gust / Math.max(1, o.wind));
+    const p = PREFS.kite, all = [];
+    for (const s of p.spots) {
+      const w = o[s.area];
+      if (!w || w.wind == null || w.dir == null) continue;
+      const storm = w.code >= 95, speed = curve(p.wind, w.wind), dir = curve(s.angle, angle(w.dir, s.facing)), gust = curve(p.gust, (w.gust || w.wind) / Math.max(1, w.wind));
+      all.push({ name: s.name, w, storm, speed, dir, gust, score: storm ? 0 : 10 * speed * dir * gust });
+    }
+    if (!all.length) return null;
+    const rank = (x) => x.score - (x.name === 'Umina' ? p.uminaMargin : 0);
+    const b = all.reduce((x, y) => (rank(y) > rank(x) ? y : x)), kn = `${Math.round(b.w.wind)} kn ${SD.compass(b.w.dir)}`;
     let why;
-    if (speed === 0) why = o.wind < 15 ? `${w} kn, too light` : `${w} kn, too strong`;
-    else if (best.f === 0) why = `${from} blows offshore`;
-    else why = `${best.name}, ${w} kn ${from}` + (gust < 0.8 ? ', gusty' : '');
-    return { score: 10 * speed * best.f * gust, spot: best.f > 0 ? best.name : null, why };
+    if (b.score > 0) why = `${b.name}, ${kn}${b.gust < 0.8 ? ', gusty' : ''}`;
+    else if (b.storm) why = 'Thunderstorms';
+    else if (b.speed === 0) why = `${kn}, too ${b.w.wind < 15 ? 'light' : 'strong'}`;
+    else why = `${kn}, wrong direction`;
+    return { score: b.score, spot: b.score > 0 ? b.name : null, why };
   }
 
   // Best daylight hour still to come: today's if there is any daylight left, otherwise tomorrow's.

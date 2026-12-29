@@ -20,7 +20,7 @@
     // reality a few km back from the water.
     beach: { lat: num('lat', -33.95), lon: num('lon', 151.257) },
     inland: { lat: -33.92, lon: 151.2 },
-    bay: { lat: -33.99, lon: 151.2 },
+    kiteWind: { bay: { lat: -33.976, lon: 151.155 }, umina: { lat: -33.535, lon: 151.315 } },
     tz: 'Australia/Sydney',
     // Direction the beach faces (degrees). Maroubra faces roughly ESE.
     // Offshore wind blows FROM the opposite direction (land -> sea).
@@ -151,14 +151,20 @@
         return { host: d.host, frames: (d.radar && d.radar.past || []).slice(-7) };
       },
     },
-    // Wind on Botany Bay itself (kite rating). The sea cell matters: the nearest land cell reads far lighter and gustier.
-    bay: {
-      label: 'Bay wind', interval: 15 * 60e3, staleAfter: 45 * 60e3, veryStaleAfter: 3 * 3600e3,
+    // Wind at the kite spots. Sea cells matter: the nearest land cell reads far lighter and gustier.
+    // Monterey and Yarra Bay fall in the same Botany Bay cell; Umina has its own.
+    kite: {
+      label: 'Kite wind', interval: 15 * 60e3, staleAfter: 45 * 60e3, veryStaleAfter: 3 * 3600e3,
       async fetch() {
-        const c = SD.config, v = 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code';
-        const d = await SD.fetchJSON(OM + '?' + q({ latitude: c.bay.lat, longitude: c.bay.lon, cell_selection: 'sea', timezone: c.tz, timeformat: 'unixtime', wind_speed_unit: 'kn', forecast_days: 2, current: v, hourly: v }));
-        const pick = (o) => ({ wind: o.wind_speed_10m, gust: o.wind_gusts_10m, dir: o.wind_direction_10m, code: o.weather_code });
-        return { current: pick(d.current), hourly: zipHourly(d.hourly).map((h) => Object.assign({ t: h.t }, pick(h))) };
+        const c = SD.config, areas = Object.keys(c.kiteWind), at = Object.values(c.kiteWind), v = 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code';
+        const d = await SD.fetchJSON(OM + '?' + q({ latitude: at.map((a) => a.lat).join(), longitude: at.map((a) => a.lon).join(), cell_selection: 'sea', timezone: c.tz, timeformat: 'unixtime', wind_speed_unit: 'kn', forecast_days: 2, current: v, hourly: v }));
+        if (!Array.isArray(d) || d.length !== areas.length) throw new Error('unexpected kite wind');
+        const pick = (h, i) => ({ wind: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i], dir: h.wind_direction_10m[i], code: h.weather_code[i] });
+        const all = (fn) => Object.fromEntries(areas.map((a, k) => [a, fn(d[k])]));
+        return {
+          current: all((x) => pick(Object.fromEntries(Object.entries(x.current).map(([k, y]) => [k, [y]])), 0)),
+          hourly: d[0].hourly.time.map((t, i) => Object.assign({ t: t * 1000 }, all((x) => pick(x.hourly, i)))),
+        };
       },
     },
     // Forecast rain on a grid around Sydney, for the "+30 min" radar frames (RainViewer no longer offers a forecast).
