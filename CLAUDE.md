@@ -64,6 +64,7 @@ It can include other nearby beaches too.
 - Kite spots (owner): **Monterey** (186 The Grand Parade, Botany Bay; onshore and side-onshore), **Yarra Bay** and perhaps **Umina** (both roughly onshore only). Monterey is good in a straight southerly too. Umina is only worth the drive at 22 kn or more, onshore. Kurnell is too far. Spots4Kite says kiting is banned at Yarra Bay; not confirmed by the council.
 - Session 5: the page scrolls. The radar is its own section below the first screen, separate from the cams, in BOM's colours with a play button. The data stays RainViewer's. Under the map is a 24-hour chart (chance as an area, mm as bars) with a one-line summary.
 - Surfer marking (owner's idea, tested 29 Dec 2026): **not feasible from the public stills**. A surfer is about 5 px, the same as a whitecap. COCO-SSD on 4x tiles found 2 people in 5 frames; a speck finder flagged 250+ per frame, mostly chop. Retry if the council grants the live video, where people can be told from foam by movement.
+- Rain map after "Now" (session 5): the owner called the model forecast rubbish (rain vanished right after "Now"). It's now radar extrapolation in `js/nowcast.js`: motion from the last 5 pictures, no growth or decay. Don't go back to the Open-Meteo grid.
 - Next: the owner tests C on a real screen, then we pick the device.
 
 ## Environment needed for the next session

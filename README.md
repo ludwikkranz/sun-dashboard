@@ -44,7 +44,7 @@ The ratings are about fun, **not safety**. The numbers to tweak are in `PREFS` i
 
 ## Radar (Version C, below the first screen)
 
-It uses the Bureau of Meteorology's radar colours on a light map, but **the data is RainViewer's**, because BOM's terms don't allow reusing its feed. RainViewer's tiles come in one colour scheme, so `js/radar.js` converts each pixel back to rain intensity with RainViewer's published table. It blends intensity between pixels at the zoom on screen and then colours it, so zooming in shows smooth shapes. Smooth isn't sharper: the free data still stops at about 500 m per pixel. The palette and thresholds are from general knowledge of BOM's radar legend, not from a BOM specification. It plays by itself, pauses when you tap a time, and starts again after 5 minutes. It only runs while it's on screen.
+It uses the Bureau of Meteorology's radar colours on a light map, but **the data is RainViewer's**, because BOM's terms don't allow reusing its feed. RainViewer's tiles come in one colour scheme, so `js/radar.js` converts each pixel back to rain intensity with RainViewer's published table. It blends intensity between pixels at the zoom on screen and then colours it, so zooming in shows smooth shapes. After "Now", `js/nowcast.js` measures how the rain moved over the last 50 minutes and carries the newest picture forward along that motion. Smooth isn't sharper: the free data still stops at about 500 m per pixel. The palette and thresholds are from general knowledge of BOM's radar legend, not from a BOM specification. It plays by itself, pauses when you tap a time, and starts again after 5 minutes. It only runs while it's on screen.
 
 ## Data sources (verified 3 Dec 2026)
 
@@ -53,7 +53,6 @@ It uses the Bureau of Meteorology's radar colours on a light map, but **the data
 | Weather, wind, UV, sun times | Open-Meteo forecast | no | ✅ `*` | 10 min | See "temperature caveat" below |
 | Inland temperature, conditions | Open-Meteo (land cell ~8 km inland) | no | ✅ | 15 min | The sea cell reported fog on a sunny beach, so the conditions label uses land |
 | Kite wind (Botany Bay, Umina) | Open-Meteo (sea cell) | no | ✅ | 15 min | The nearest land cell reads far lighter and gustier |
-| Rain forecast map (+30 to +120 min) | Open-Meteo, 8x8 grid | no | ✅ | 30 min | Only while the radar is showing: 64 calls each time, and the free limit is 10,000 a day |
 | Swell, waves, water temp, tide | Open-Meteo Marine | no | ✅ | 30 min | Tide comes from the model's sea level, not BOM tide tables |
 | Rain radar (last hour) | RainViewer | no | ✅ | 5 min | Free tier stops at **zoom 7**, so the map is upscaled |
 | Basemap | Esri gray canvas | no | n/a (img) | | CARTO now needs an API key |
@@ -119,7 +118,7 @@ The suite covers:
 
 ## Known limitations
 - The cams are snapshots (about 1 per minute), not video. That's limited by the council's stream restrictions.
-- The rain map after "Now" is a weather model, not radar. It shows broad rain areas and will miss small showers.
+- The rain map after "Now" moves the current rain along; it can't predict showers forming, growing or dying. In a check on real pictures from seven rainy regions, it beat leaving the rain still in all seven at 30 minutes and in four at 60, and 90 was close to a guess. Later frames are drawn paler for that reason.
 - Radar is coarse at street level (RainViewer free tier, zoom 7). It's fine for "is rain coming", not for "is it raining on my street".
 - Tide times come from a global ocean model. Expect them to be close to the BOM tide tables but not exact. Spot-check them against the BOM Botany Bay tide times for a week.
 - UV is forecast, not measured.

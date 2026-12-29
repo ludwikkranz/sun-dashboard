@@ -213,6 +213,7 @@
 <script src="js/widgets.js"></script>
 <script src="js/crowd.js"></script>
 <script src="js/ratings.js"></script>
+<script src="js/nowcast.js"></script>
 <script src="js/radar.js"></script>
 <script>
 (function () {
@@ -386,7 +387,7 @@
   });
 
   let saved = null; try { saved = localStorage.getItem('sd:v1:slide'); } catch (e) {}
-  SD.boot({ sources: ['weather', 'inland', 'marine', 'kite', 'radar', 'raingrid'] });
+  SD.boot({ sources: ['weather', 'inland', 'marine', 'kite', 'radar'] });
   go(Math.max(0, CAMS.indexOf(saved)), true);
   SD.W.healthPanel();
 })();

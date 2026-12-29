@@ -167,19 +167,6 @@
         };
       },
     },
-    // Forecast rain on a grid around Sydney, for the "+30 min" radar frames (RainViewer no longer offers a forecast).
-    // Each grid point counts as one API call, so this only runs while the radar is on screen (see SD.sources.raingrid.active).
-    raingrid: {
-      label: 'Rain forecast map', interval: 30 * 60e3, staleAfter: 75 * 60e3, veryStaleAfter: 3 * 3600e3, active: () => false,
-      async fetch() {
-        const c = SD.config, n = 8, step = 0.3, lat = [], lon = [];
-        const top = c.beach.lat + (step * (n - 1)) / 2, left = c.beach.lon - (step * (n - 1)) / 2;
-        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { lat.push((top - y * step).toFixed(3)); lon.push((left + x * step).toFixed(3)); }
-        const d = await SD.fetchJSON(`${OM}?latitude=${lat}&longitude=${lon}&minutely_15=precipitation&forecast_minutely_15=13&timeformat=unixtime`);
-        if (!Array.isArray(d) || d.length !== n * n) throw new Error('unexpected rain grid');
-        return { n, step, top, left, times: d[0].minutely_15.time.map((t) => t * 1000), mm: d.map((p) => p.minutely_15.precipitation) };
-      },
-    },
     beachwatch: {
       label: 'Water quality', interval: 60 * 60e3, staleAfter: 26 * 3600e3, veryStaleAfter: 72 * 3600e3, optional: true,
       async fetch() {
@@ -258,7 +245,6 @@
     const src = SD.sources[key];
     clearTimeout(timers[key]);
     if (src.running) return;
-    if (src.active && !src.active()) { timers[key] = setTimeout(() => runSource(key), 60e3); return; }
     src.running = true;
     try {
       const data = await src.fetch();

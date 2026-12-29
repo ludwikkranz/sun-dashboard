@@ -1,17 +1,17 @@
 /*
- * Radar section: the last hour of measured radar, then two hours of forecast rain, labelled relative to now
- * (-30 min, Now, +30 min). Tiles, animation and the forecast grid only run while the section is on screen.
+ * Radar section: the last hour of measured radar, then two hours of forecast, labelled relative to now
+ * (-30 min, Now, +30 min). The forecast carries the newest picture along the motion measured on the previous ones
+ * (js/nowcast.js). Tiles and animation only run while the section is on screen.
  */
 (function () {
   'use strict';
   const SD = window.SD;
-  const AHEAD = [15, 30, 45, 60, 75, 90, 105, 120];
+  const AHEAD = 120, STEP = 10; // minutes
   const rel = (m) => (m === 0 ? 'Now' : (m < 0 ? '−' : '+') + Math.abs(m));
 
   // The Bureau of Meteorology's radar colours: [rain rate in mm/h from, colour]
   const BOM = [[0.2, 0xf5f5ff], [0.5, 0xb4b4ff], [1.5, 0x7878ff], [2.5, 0x1414ff], [4, 0x00d8c3], [6, 0x009690], [10, 0x006666], [15, 0xffff00],
     [20, 0xffc800], [35, 0xff9600], [50, 0xff6400], [80, 0xff0000], [120, 0xc80000], [200, 0x780000], [360, 0x280000]];
-  function bomColour(mm) { let c = -1; for (const [from, col] of BOM) { if (mm < from) break; c = col; } return c; }
   // RainViewer's free tiles come in one colour scheme only. This is its published table for 15..65 dBZ,
   // used to turn each pixel back into a rain rate (Marshall-Palmer: Z = 200 R^1.6) and then into the BOM colour.
   const RV = '88ddee,6cd1eb,51c5e8,36bae5,1baee2,00a3e0,009ad5,0091ca,0088bf,007fb4,0077aa,0070a3,00699c,006295,005b8e,005588,005180,004e78,004a70,004768,ffee00,ffe000,ffd200,ffc500,ffb700,ffaa00,ff9f00,ff9500,ff8b00,ff8100,ff4400,f23600,e62800,d91b00,cd0d00,c10000,a80000,8f0000,760000,5d0000,ffaaff,ff9fff,ff95ff,ff8bff,ff81ff,ff77ff,ff6cff,ff62ff,ff58ff,ff4eff,ffffff'.split(',');
@@ -35,12 +35,32 @@
   const toBom = (r, g, b, a) => dbzColour(toDbz(r, g, b, a));
 
   // The free tiles stop at zoom 7. Stretching the coloured picture looks blocky, so each tile is decoded to rain
-  // intensity, lightly smoothed, and drawn at the zoom on screen by blending intensity between pixels, then coloured.
-  const S = 512, SCALE = 3, colours = Array.from({ length: 256 }, (_, i) => dbzColour(i / SCALE));
-  const fields = new Map(); // tile url -> Promise of S x S intensities; the most recent 60 are kept (about 16 MB)
-  function field(url) {
-    if (fields.has(url)) { const f = fields.get(url); fields.delete(url); fields.set(url, f); return f; }
-    const f = new Promise((ok, fail) => {
+  // intensity, and drawn at the screen's own resolution along a smooth curve through the pixels, then coloured.
+  const S = 512, SCALE = 3, FINE = 4;
+  // Intensity (in 1/(SCALE*FINE) dBZ) -> RGBA. Neighbouring colours melt into each other over 1.6 dBZ, so edges aren't jagged.
+  const colours = (() => {
+    const px = new Uint8ClampedArray(256 * FINE * 4), soft = 0.8;
+    for (let i = 0; i < 256 * FINE; i++) {
+      const dbz = i / (SCALE * FINE);
+      let c = [245, 245, 255, 0];
+      BOM.forEach(([, hex], k) => {
+        const t = Math.min(1, Math.max(0, (dbz - RATE_DBZ[k] + soft) / (2 * soft))), w = t * t * (3 - 2 * t), to = [hex >> 16, (hex >> 8) & 255, hex & 255, 255];
+        c = c.map((v, q) => v + (to[q] - v) * w);
+      });
+      px.set(c, i * 4);
+    }
+    return new Uint32Array(px.buffer);
+  })();
+  const fields = new Map(); // key -> Promise of S x S intensities (null = dry); the most recent 140 are kept
+  function cached(key, make) {
+    if (fields.has(key)) { const f = fields.get(key); fields.delete(key); fields.set(key, f); return f; }
+    const f = make();
+    fields.set(key, f);
+    f.catch(() => fields.delete(key));
+    if (fields.size > 140) fields.delete(fields.keys().next().value);
+    return f;
+  }
+  const field = (base, z, x, y) => cached(`${base}/${z}/${x}/${y}`, () => new Promise((ok, fail) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onerror = () => fail(new Error('radar tile'));
@@ -48,87 +68,134 @@
         try {
           const c = document.createElement('canvas'); c.width = c.height = S;
           const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, S, S);
-          const d = g.getImageData(0, 0, S, S).data, a = new Uint8Array(S * S), t = new Uint8Array(S * S);
+          const d = g.getImageData(0, 0, S, S).data, a = new Uint8Array(S * S);
           let any = false;
           for (let i = 0; i < a.length; i++) if (d[i * 4 + 3]) { a[i] = Math.min(255, toDbz(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]) * SCALE); any = true; }
-          if (!any) return ok(null);
-          const blur = (from, to, step, pos) => { for (let i = 0; i < from.length; i++) { const p = pos(i); to[i] = (from[p ? i - step : i] + 2 * from[i] + from[p < S - 1 ? i + step : i] + 2) >> 2; } };
-          blur(a, t, 1, (i) => i % S); blur(t, a, S, (i) => (i / S) | 0);
-          ok(a);
+          ok(any ? a : null);
         } catch (e) { fail(e); }
       };
-      img.src = url;
+      img.src = `${base}/512/${z}/${x}/${y}/2/1_0.png`;
+    }));
+
+  // A w x h rectangle of intensities starting at world pixel (x0, y0) of zoom z, joined from whichever tiles it touches.
+  async function patch(get, z, x0, y0, w, h) {
+    const jobs = [];
+    for (let ty = Math.floor(y0 / S); ty * S < y0 + h; ty++) for (let tx = Math.floor(x0 / S); tx * S < x0 + w; tx++) jobs.push(get(z, tx, ty).then((f) => [f, tx * S - x0, ty * S - y0]));
+    const got = (await Promise.all(jobs)).filter(([f]) => f);
+    if (!got.length) return null;
+    const out = new Uint8Array(w * h);
+    got.forEach(([f, dx, dy]) => {
+      const a = Math.max(0, dx), b = Math.min(w, dx + S);
+      for (let y = Math.max(0, dy); y < Math.min(h, dy + S); y++) out.set(f.subarray((y - dy) * S + a - dx, (y - dy) * S + b - dx), y * w + a);
     });
-    fields.set(url, f);
-    f.catch(() => fields.delete(url));
-    if (fields.size > 60) fields.delete(fields.keys().next().value);
-    return f;
+    return out;
   }
-  function draw(c, f, x0, y0, span) { // part of field f (in its pixels) onto canvas c
-    const n = c.width, g = c.getContext('2d'), im = g.createImageData(n, n), k = span / n;
-    for (let y = 0; y < n; y++) {
-      const v = Math.min(S - 1, Math.max(0, y0 + (y + 0.5) * k - 0.5)), j = Math.min(S - 2, v | 0), fy = v - j;
-      for (let x = 0; x < n; x++) {
-        const u = Math.min(S - 1, Math.max(0, x0 + (x + 0.5) * k - 0.5)), i = Math.min(S - 2, u | 0), fx = u - i, p = j * S + i;
-        const col = colours[((f[p] * (1 - fx) + f[p + 1] * fx) * (1 - fy) + (f[p + S] * (1 - fx) + f[p + S + 1] * fx) * fy) | 0];
-        if (col < 0) continue;
-        const q = (y * n + x) * 4; im.data[q] = col >> 16; im.data[q + 1] = (col >> 8) & 255; im.data[q + 2] = col & 255; im.data[q + 3] = 255;
+
+  // The newest picture carried forward "steps" radar intervals along the measured motion, as one tile.
+  const forecastField = (last, motion, steps, z, tx, ty) => cached(`${last}+${steps}/${z}/${tx}/${ty}`, async () => {
+    const m = await motion, k = Math.pow(2, 7 - z) / COARSE, G = 32, N = S / G + 1, from = new Float32Array(N * N * 2);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { // where the rain comes from, worked out every 32 pixels
+      const X = tx * S + i * G, Y = ty * S + j * G, o = m ? SD.nowcast.origin(m, X * k - AREA.x, Y * k - AREA.y, steps) : null;
+      const x = o ? (o[0] + AREA.x) / k : X, y = o ? (o[1] + AREA.y) / k : Y;
+      from[(j * N + i) * 2] = x; from[(j * N + i) * 2 + 1] = y;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    x0 = Math.floor(x0); y0 = Math.floor(y0);
+    const w = Math.ceil(x1) - x0 + 2, h = Math.ceil(y1) - y0 + 2, p = await patch((...a) => field(last, ...a), z, x0, y0, w, h);
+    if (!p) return null;
+    const out = new Uint8Array(S * S);
+    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) for (let y = 0; y < G; y++) {
+      const a = (j * N + i) * 2, b = a + N * 2, fy = y / G, at = (q) => from[a + q] * (1 - fy) + from[b + q] * fy;
+      let u = at(0) - x0, v = at(1) - y0; const du = (at(2) - x0 - u) / G, dv = (at(3) - y0 - v) / G;
+      for (let x = 0, o = (j * G + y) * S + i * G; x < G; x++, o++, u += du, v += dv) {
+        const c = u | 0, r = v | 0, fx = u - c, fv = v - r, q = r * w + c;
+        out[o] = (p[q] * (1 - fx) + p[q + 1] * fx) * (1 - fv) + (p[q + w] * (1 - fx) + p[q + w + 1] * fx) * fv + 0.5;
       }
     }
+    return out;
+  });
+
+  // Motion is measured on 3 x 3 zoom-7 tiles around the beach, shrunk to about 2 km a pixel.
+  const COARSE = 4, C = S / COARSE, B = SD.config.beach, rad = (B.lat * Math.PI) / 180;
+  const mid = [((B.lon + 180) / 360) * 128, ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * 128].map((v) => Math.floor(v) - 1);
+  const AREA = { x: mid[0] * C, y: mid[1] * C };
+  const shrunk = new Map(); // radar picture -> Promise of its small version
+  function shrink(base) {
+    if (!shrunk.has(base)) {
+      const job = patch((...a) => field(base, ...a), 7, mid[0] * S, mid[1] * S, 3 * S, 3 * S).then((p) => {
+        const n = 3 * C, out = new Uint8Array(n * n);
+        if (p) for (let i = 0; i < p.length; i++) if (p[i] >= 8 * SCALE) { const x = i % (3 * S), y = (i / (3 * S)) | 0, k = ((y / COARSE) | 0) * n + ((x / COARSE) | 0); if (p[i] > out[k]) out[k] = p[i]; }
+        return out;
+      });
+      shrunk.set(base, job); job.catch(() => shrunk.delete(base));
+      if (shrunk.size > 14) shrunk.delete(shrunk.keys().next().value);
+    }
+    return shrunk.get(base);
+  }
+  const motionOf = async (bases) => { const f = []; for (const b of bases.slice(-5)) f.push(await shrink(b)); return SD.nowcast.motion(f, 3 * C); };
+
+  // Draw n x n screen pixels from patch p (w wide, 2 spare pixels all round); each screen pixel is k patch pixels.
+  // Cubic B-spline, across then down.
+  function draw(c, p, w, k, ox, oy) {
+    const n = c.width, h = p.length / w, g = c.getContext('2d'), im = g.createImageData(n, n), px = new Uint32Array(im.data.buffer), rows = new Float32Array(h * n);
+    const taps = (o) => Array.from({ length: n }, (_, i) => { const u = o + (i + 0.5) * k - 0.5, j = Math.floor(u), t = u - j; return [j - 1, (1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6]; });
+    taps(ox).forEach(([j, a, b, d, e], x) => { for (let y = 0, q = j; y < h; y++, q += w) rows[y * n + x] = p[q] * a + p[q + 1] * b + p[q + 2] * d + p[q + 3] * e; });
+    taps(oy).forEach(([j, a, b, d, e], y) => { for (let x = 0, q = j * n, o = y * n; x < n; x++, q++, o++) px[o] = colours[((rows[q] * a + rows[q + n] * b + rows[q + 2 * n] * d + rows[q + 3 * n] * e) * FINE) | 0]; });
     g.putImageData(im, 0, 0);
   }
-  const radarLayer = (base) => {
+  // One tile at a time with a breather in between, so an old phone stays responsive; the frame on screen goes first.
+  const jobs = []; let busy = false;
+  const queue = (rank, work) => new Promise((ok, fail) => { jobs.push({ rank, work, ok, fail }); if (!busy) { busy = true; setTimeout(next, 0); } });
+  function next() {
+    if (!jobs.length) { busy = false; return; }
+    let b = 0, low = Infinity;
+    jobs.forEach((j, i) => { const v = j.rank(); if (v < low) { low = v; b = i; } });
+    const [j] = jobs.splice(b, 1);
+    try { j.ok(j.work()); } catch (e) { j.fail(e); }
+    setTimeout(next, 0);
+  }
+  const radarLayer = (get, rank) => {
     const l = L.gridLayer({ maxZoom: 12, opacity: 0, zIndex: 5, className: 'rainlayer' });
     l.createTile = (p, done) => {
-      const c = document.createElement('canvas'), n = 1 << Math.max(0, p.z - 7), z = Math.min(7, p.z), m = (v) => ((v % n) + n) % n;
-      c.width = c.height = 256;
-      field(`${base}/512/${z}/${Math.floor(p.x / n)}/${Math.floor(p.y / n)}/2/1_0.png`).then((f) => { if (f) draw(c, f, (m(p.x) * S) / n, (m(p.y) * S) / n, S / n); done(null, c); }).catch((e) => done(e, c));
+      const c = document.createElement('canvas'), z = Math.min(7, p.z), k = S / (1 << (p.z - z)), x = p.x * k, y = p.y * k, x0 = Math.floor(x) - 3, y0 = Math.floor(y) - 3, w = Math.ceil(k) + 7;
+      c.width = c.height = 1;
+      patch(get, z, x0, y0, w, w).then((f) => f && queue(rank, () => {
+        if (!c.isConnected) return; // zoomed or replaced meanwhile
+        c.width = c.height = 256 * Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)));
+        draw(c, f, w, k / c.width, x - x0, y - y0);
+      })).then(() => done(null, c), (e) => done(e, c));
       return c;
     };
     return l;
   };
 
-  // Forecast grid at one time -> picture in the same colours. mm per 15 min in.
-  function paint(g, k) {
-    const px = 64, size = (g.n - 1) * px + 1, c = document.createElement('canvas');
-    c.width = c.height = size;
-    const ctx = c.getContext('2d'), im = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const gx = Math.min(g.n - 2, Math.floor(x / px)), gy = Math.min(g.n - 2, Math.floor(y / px)), fx = x / px - gx, fy = y / px - gy;
-      const at = (i, j) => (g.mm[j * g.n + i][k] || 0) * 4; // mm per hour
-      const v = (at(gx, gy) * (1 - fx) + at(gx + 1, gy) * fx) * (1 - fy) + (at(gx, gy + 1) * (1 - fx) + at(gx + 1, gy + 1) * fx) * fy;
-      const col = bomColour(v), i = (y * size + x) * 4;
-      if (col >= 0) { im.data[i] = col >> 16; im.data[i + 1] = (col >> 8) & 255; im.data[i + 2] = col & 255; im.data[i + 3] = 255; }
-    }
-    ctx.putImageData(im, 0, 0);
-    return c.toDataURL();
-  }
-
-  SD.radarColours = { BOM, bomColour, toBom, _fields: fields };
+  SD.radarColours = { BOM, toBom, _fields: fields, _shrink: shrink, _motion: motionOf, _forecast: forecastField };
   SD.radarView = function ({ map: el, label, line, play }) {
     if (!window.L) { el.innerHTML = '<div class="radar-missing">Radar map library failed to load</div>'; return { show() {}, hide() {}, zoom() {} }; }
     const c = SD.config.beach;
     const map = L.map(el, { zoomControl: false, fadeAnimation: false, zoomAnimation: false, keyboard: false, scrollWheelZoom: false, // leave the wheel and one-finger drags to page scrolling
       dragging: !L.Browser.mobile, minZoom: 6, maxZoom: 11 }).setView([c.lat, c.lon], 8);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12, attribution: 'Tiles © Esri · Radar © RainViewer · Forecast Open-Meteo' }).addTo(map);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12, detectRetina: true, attribution: 'Tiles © Esri · Radar © RainViewer' }).addTo(map);
     L.circleMarker([c.lat, c.lon], { radius: 7, weight: 3, color: '#fff', fillColor: '#111', fillOpacity: 1 }).addTo(map);
     const layers = new Map(); // key -> layer
     let frames = [], pos = 0, hold = 0, timer = null, visible = false, playing = true;
 
+    // How many steps until this frame is shown.
+    const rank = (key) => () => { const i = frames.findIndex((f) => f.key === key); return i < 0 ? 99 : (i - pos + frames.length) % frames.length; };
+
     function build() {
-      const r = SD.state.radar && SD.state.radar.data, g = SD.state.raingrid && SD.state.raingrid.data, next = [];
+      const r = SD.state.radar && SD.state.radar.data, next = [];
       if (r && r.frames.length) {
         const last = r.frames[r.frames.length - 1].time;
         // The newest radar picture is "now" (normally 5-15 min old). If the radar has stalled, say how old it really is.
         const late = Date.now() - last * 1000 > 25 * 60e3 ? Math.round((Date.now() - last * 1000) / 600e3) * 10 : 0;
-        r.frames.forEach((f) => next.push({ key: f.path, min: Math.round((f.time - last) / 600) * 10 - late, make: () => radarLayer(r.host + f.path) }));
+        r.frames.forEach((f) => next.push({ key: f.path, min: Math.round((f.time - last) / 600) * 10 - late, make: () => radarLayer((...a) => field(r.host + f.path, ...a), rank(f.path)) }));
+        const base = r.host + r.frames[r.frames.length - 1].path;
+        let motion = null; // measured once per new picture; if that fails, the rain is shown staying put
+        const moving = () => motion || (motion = motionOf(r.frames.map((f) => r.host + f.path)).catch((e) => { console.warn('rain motion', e); return null; }));
+        for (let m = STEP + late; m <= Math.min(AHEAD + late, 180); m += STEP) next.push({ key: base + '+' + m, min: m - late, forecast: true, make: () => { const go = moving(); return radarLayer((...a) => forecastField(base, go, m / 10, ...a), rank(base + '+' + m)); } });
       }
-      if (g) AHEAD.forEach((m) => {
-        const want = Date.now() + m * 60e3, k = g.times.findIndex((t) => Math.abs(t - want) <= 7.5 * 60e3);
-        if (k < 0) return; // forecast too old to reach this far
-        const e = g.left + g.step * (g.n - 1), s = g.top - g.step * (g.n - 1);
-        next.push({ key: 'f' + g.times[k], min: m, forecast: true, make: () => L.imageOverlay(paint(g, k), [[s, g.left], [g.top, e]], { opacity: 0, zIndex: 5, className: 'rainlayer' }) });
-      });
       const keep = new Set(next.map((f) => f.key)), was = frames[pos] && frames[pos].min;
       for (const [k, l] of layers) if (!keep.has(k)) { map.removeLayer(l); layers.delete(k); }
       next.forEach((f) => { if (!layers.has(f.key)) { const l = f.make(); l.addTo(map); layers.set(f.key, l); } });
@@ -140,7 +207,7 @@
     function display(i) {
       if (!frames.length) { label.textContent = 'Waiting for radar'; return; }
       pos = (i + frames.length) % frames.length;
-      frames.forEach((f, k) => layers.get(f.key).setOpacity(k === pos ? 0.8 : 0));
+      frames.forEach((f, k) => layers.get(f.key).setOpacity(k === pos ? (f.forecast ? 0.8 - 0.3 * (f.min / AHEAD) : 0.8) : 0));
       const f = frames[pos];
       label.textContent = rel(f.min) + (f.min ? ' min' : '') + (f.forecast ? ' · forecast' : '');
       [...line.children].forEach((b, k) => b.classList.toggle('on', k === pos));
@@ -160,9 +227,8 @@
     play.addEventListener('click', () => setPlaying(!playing));
     line.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setPlaying(false); display(+b.dataset.i); } });
     setPlaying(true);
-    ['radar', 'raingrid'].forEach((k) => SD.on(k, () => visible && build()));
+    SD.on('radar', () => visible && build());
     window.addEventListener('resize', () => map.invalidateSize());
-    SD.sources.raingrid.active = () => visible;
 
     return {
       map,
@@ -171,7 +237,6 @@
         visible = true;
         map.invalidateSize();
         build();
-        if (SD.ageOf('raingrid') > SD.sources.raingrid.interval) SD.refresh('raingrid');
         clearInterval(timer); timer = setInterval(step, 500);
       },
       hide() { visible = false; clearInterval(timer); },

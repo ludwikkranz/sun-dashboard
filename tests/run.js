@@ -40,15 +40,26 @@ function makeWorld() {
     hits: {},
   };
 }
+// A made-up storm on the radar: a round shower 40 km wide, west of Maroubra, moving east 12 and south 4 zoom-7 pixels per picture.
+const STORM = { x: 117.3 * 512, y: 76.6 * 512, dx: 12, dy: 4, r: 40 }, stormTiles = new Map();
+function stormTile(url) {
+  const [, p, z, x, y] = url.match(/(\/v2\/radar\/[^/]+)\/512\/(\d+)\/(\d+)\/(\d+)\//), i = JSON.parse(fs.readFileSync(path.join(FIX, 'radar.json'))).radar.past.slice(-7).findIndex((f) => f.path === p), key = [i, z, x, y].join();
+  if (stormTiles.has(key)) return stormTiles.get(key);
+  const k = Math.pow(2, 7 - z), raw = Buffer.alloc(512 * 2049); let wet = false;
+  for (let v = 0; v < 512; v++) for (let u = 0; u < 512; u++) {
+    const d = Math.hypot((x * 512 + u) * k - STORM.x - i * STORM.dx, (y * 512 + v) * k - STORM.y - i * STORM.dy);
+    if (d < STORM.r) { raw.writeUInt32BE(d < STORM.r / 2 ? 0xffee00ff : 0x0077aaff, v * 2049 + 1 + u * 4); wet = true; } // 35 and 25 dBZ
+  }
+  const zlib = require('zlib'), part = (t, b) => { const o = Buffer.alloc(b.length + 12); o.writeUInt32BE(b.length); o.write(t, 4); b.copy(o, 8); o.writeUInt32BE(zlib.crc32(o.subarray(4, b.length + 8)), b.length + 8); return o; };
+  const head = Buffer.from([0, 0, 2, 0, 0, 0, 2, 0, 8, 6, 0, 0, 0]);
+  const png = wet ? Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), part('IHDR', head), part('IDAT', zlib.deflateSync(raw)), part('IEND', Buffer.alloc(0))]) : PNG1;
+  stormTiles.set(key, png);
+  return png;
+}
 async function mock(page, world) {
   const hit = (k) => (world.hits[k] = (world.hits[k] || 0) + 1);
   await page.route(/api\.open-meteo\.com/, (r) => {
     const url = r.request().url(), json = (o) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
-    if (url.includes('minutely_15')) { // rain grid: a rain band over the west of the map
-      hit('raingrid');
-      const n = 64, t0 = Math.floor(world.now / 900e3) * 900;
-      return json(Array.from({ length: n }, (_, i) => ({ minutely_15: { time: Array.from({ length: 13 }, (_, k) => t0 + k * 900), precipitation: Array(13).fill(i % 8 < 3 ? 1 : 0) } })));
-    }
     if (url.includes('cell_selection=sea') && !url.includes('marine')) { // Botany Bay wind, in knots
       hit('kite');
       const w = JSON.parse(fs.readFileSync(path.join(FIX, 'weather.json'))), kn = (v) => (Array.isArray(v) ? v.map((x) => x / 1.852) : v / 1.852);
@@ -63,7 +74,10 @@ async function mock(page, world) {
   });
   await page.route(/marine-api\.open-meteo\.com/, (r) => { hit('marine'); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(FIX, 'marine.json')) }); });
   await page.route(/api\.rainviewer\.com/, (r) => { hit('radar'); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(FIX, 'radar.json')) }); });
-  await page.route(/tilecache\.rainviewer\.com|arcgisonline\.com/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG1 }));
+  await page.route(/tilecache\.rainviewer\.com|arcgisonline\.com/, (r) => {
+    const storm = world.storm && r.request().url().includes('tilecache'); if (storm) hit('stormTile');
+    r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: storm ? stormTile(r.request().url()) : PNG1 });
+  });
   await page.route(/beachwatch/, (r) => r.abort());
   await page.route(/secdn\.net/, (r) => {
     const id = r.request().url().split('/play/')[1].split('/')[0];
@@ -302,28 +316,27 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     await ctx.close();
   });
 
-  await check('C radar: relative times from -60 to +120, zooms, only loads the forecast grid when shown', async () => {
-    const world = makeWorld();
+  await check('C radar: relative times from -60 to +120, zooms, only loads radar pictures when shown', async () => {
+    const world = makeWorld(); world.storm = true;
     const { page, ctx } = await openPage(browser, 'c.html', { world });
-    assert(!world.hits.raingrid, 'grid fetched while hidden');
+    assert(!world.hits.stormTile, 'radar pictures fetched while hidden');
     await page.mouse.move(400, 300); await page.mouse.wheel(0, 3000); await page.waitForTimeout(400); await advance(page, world, 1500, 500); await page.waitForTimeout(300);
     assert(await page.evaluate(() => scrollY > 300), 'page did not scroll');
     const labels = await page.$$eval('#line button', (b) => b.map((x) => x.textContent).filter(Boolean));
     assert(labels.join() === '−60,−30,Now,+30,+60,+90,+120', labels.join());
     await page.click('#line button[aria-label^="+30 "]');
     assert((await text(page, '#frame')) === '+30 min · forecast', await text(page, '#frame'));
-    const w = () => page.$eval('.leaflet-image-layer', (e) => e.getBoundingClientRect().width);
-    const w0 = await w(); await page.click('#rin'); assert(Math.abs((await w()) / w0 - 2) < 0.1, 'map did not zoom');
+    const zoom = () => page.$$eval('#radar img.leaflet-tile', (e) => Math.max(...e.map((x) => +x.src.match(/tile\/(\d+)/)[1])));
+    const z0 = await zoom(); await page.click('#rin'); await page.waitForTimeout(300); assert((await zoom()) === z0 + 1, 'map did not zoom');
     assert((await page.$$('#rainTable tr')).length === 25, 'no hourly rain');
     await page.hover('#rainBox', { position: { x: 300, y: 100 } });
     assert(/^\d+[ap]m: \d+% chance, [\d.]+ mm$/.test(await text(page, '#tip')), 'tooltip: ' + (await text(page, '#tip')));
     for (const v of [[1280, 800], [412, 915]]) { await page.setViewportSize({ width: v[0], height: v[1] }); await page.evaluate(() => scrollTo(0, 1e5)); await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, `c-radar-${v[0]}.png`) }); }
-    const n = world.hits.raingrid;
     assert(await page.$eval('#play', (e) => e.getAttribute('aria-label')) === 'Play', 'tapping a time should pause');
     const f0 = await text(page, '#frame'); await advance(page, world, 3000, 500); assert((await text(page, '#frame')) === f0, 'moved while paused');
     await page.click('#play'); await advance(page, world, 1500, 500); assert((await text(page, '#frame')) !== f0, 'did not play');
-    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); await advance(page, world, 65 * 60e3, 60e3);
-    assert(world.hits.raingrid === n, 'grid still fetched after leaving the radar');
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); await page.waitForTimeout(500); const n = world.hits.stormTile; await advance(page, world, 65 * 60e3, 60e3);
+    assert(world.hits.stormTile === n, 'still loading radar pictures after leaving the radar');
     assert(!page.errors.length, page.errors.join('; '));
     await ctx.close();
   });
@@ -401,8 +414,35 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     await ctx.close();
   });
 
+  await check('C radar forecast: the storm keeps moving the way it was going, instead of vanishing', async () => {
+    const world = makeWorld(); world.storm = true;
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const got = await page.evaluate(async () => {
+      const R = SD.radarColours, r = SD.state.radar.data, bases = r.frames.map((f) => r.host + f.path), m = R._motion(bases), out = [];
+      for (const steps of [0.001, 3, 6, 12]) { // centre of the rain, in zoom-7 world pixels
+        let n = 0, X = 0, Y = 0;
+        for (const tx of [117, 118]) for (const ty of [76, 77]) { const f = await R._forecast(bases[6], m, steps, 7, tx, ty); if (f) f.forEach((v, i) => { if (v > 40) { n++; X += tx * 512 + (i % 512); Y += ty * 512 + ((i / 512) | 0); } }); }
+        out.push([steps, n, X / n, Y / n]);
+      }
+      return { out, still: await R._motion(bases.map(() => bases[6])).then((q) => [q.all.x, q.all.y]) };
+    });
+    const [now, ...later] = got.out;
+    assert(Math.abs(now[2] - STORM.x - 6 * STORM.dx) < 2, 'now: ' + now);
+    later.forEach(([st, n, x, y]) => {
+      assert(Math.abs(n / now[1] - 1) < 0.1, `rain area changed at +${st * 10}: ${now[1]} to ${n}`);
+      assert(Math.hypot(x - now[2] - st * STORM.dx, y - now[3] - st * STORM.dy) < 2 + st, `+${st * 10} min is off: moved ${x - now[2]}, ${y - now[3]}`);
+    });
+    assert(Math.hypot(...got.still) < 0.05, 'a storm that stands still should stay: ' + got.still);
+    await page.evaluate(() => scrollTo(0, 1e5)); await page.waitForTimeout(400); await page.click('#line button[aria-label^="+60 "]');
+    const wet = () => page.evaluate(() => { const l = [...document.querySelectorAll('#radar .rainlayer')].find((e) => +e.style.opacity > 0); return [...l.querySelectorAll('canvas')].reduce((s, c) => s + c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 0).length, 0); });
+    let px = 0; for (let i = 0; i < 40 && !px; i++) { await advance(page, world, 200, 50); await page.waitForTimeout(150); px = await wet(); }
+    assert(px > 1000, 'nothing drawn at +60 min');
+    assert(!page.errors.length, page.errors.join('; '));
+    await ctx.close();
+  });
+
   await check('C 12 h simulated run on the radar: nothing piles up', async () => {
-    const world = makeWorld();
+    const world = makeWorld(); world.storm = true;
     const { page, ctx } = await openPage(browser, 'c.html', { world });
     await page.evaluate(() => scrollTo(0, 1e5)); await page.waitForTimeout(400);
     const count = () => page.evaluate(() => ({ nodes: document.getElementsByTagName('*').length, urls: window.__urls.made - window.__urls.revoked }));
