@@ -1,0 +1,117 @@
+/*
+ * Surf and kite ratings, 0-10, tuned to the owner. All the numbers to tweak are in PREFS.
+ * They rate how much fun it's likely to be, not whether it's safe.
+ */
+(function () {
+  'use strict';
+  const SD = window.SD;
+
+  const PREFS = {
+    // Owner (29 Dec 2026): catches green waves, likes waist to chest high; put off by chop, size/power and crowds.
+    surf: {
+      face: [[0.2, 0], [0.5, 0.5], [0.8, 1], [1.3, 1], [1.7, 0.35], [2.2, 0]], // wave face in metres -> 0..1
+      period: [[3, 0.6], [6, 0.9], [8, 1], [12, 1], [16, 0.6]],               // seconds: short = weak and messy, long = powerful
+      wind: {                                                                   // knots -> 0..1, by direction
+        offshore: [[14, 1], [25, 0.55]],
+        'cross-shore': [[5, 1], [12, 0.7], [20, 0.4]],
+        onshore: [[4, 1], [10, 0.6], [18, 0.2]],
+      },
+      crowd: [[4, 1], [10, 0.65]],                                              // busy score -> 0..1
+    },
+    // Owner: rides 18 to 28 kn.
+    kite: {
+      wind: [[12, 0], [15, 0.4], [18, 1], [28, 1], [32, 0.4], [36, 0]],
+      gust: [[1.3, 1], [1.8, 0.5]],                                             // gust / wind
+      angle: [[70, 1], [90, 0.8], [110, 0]],                                    // degrees between the wind and straight onshore
+      spots: [
+        { name: 'Kurnell', facing: 5 },
+        { name: 'Brighton', facing: 95 },
+        // Yarra Bay (facing ~235, for SW winds) is left out: Spots4Kite says Randwick Council bans kitesurfing there.
+      ],
+    },
+  };
+  // Straight-line interpolation through [x, y] points, flat beyond the ends.
+  const curve = (pts, x) => {
+    if (x <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [a, b] = pts[i - 1], [c, d] = pts[i]; return b + ((d - b) * (x - a)) / (c - a); }
+    return pts[pts.length - 1][1];
+  };
+  const angle = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+
+  // Height of the breaking wave from the offshore swell (Komar & Gaughan 1972), reduced when the swell comes in at an angle.
+  function waveFace(h, period, dir) {
+    const exposure = curve([[60, 1], [90, 0.75], [120, 0.35], [150, 0.15]], angle(dir, SD.config.beachFacing));
+    return 0.39 * Math.pow(9.81, 0.2) * Math.pow(period * Math.pow(h * exposure, 2), 0.4);
+  }
+  const sizeWord = (m) => (m < 0.3 ? 'Flat' : m < 0.6 ? 'Knee high' : m < 1 ? 'Waist high' : m < 1.4 ? 'Chest high' : m < 1.8 ? 'Head high' : 'Overhead');
+
+  // o: { swellH, swellP, swellDir, wind (kn), windDir, crowd (0-10 or null) }
+  function surf(o) {
+    if ([o.swellH, o.swellP, o.swellDir, o.wind, o.windDir].some((v) => v == null)) return null;
+    const p = PREFS.surf, face = waveFace(o.swellH, o.swellP, o.swellDir), rel = SD.windRelation(o.windDir);
+    const size = curve(p.face, face), power = curve(p.period, o.swellP), wind = curve(p.wind[rel], o.wind);
+    const crowd = o.crowd == null ? 1 : curve(p.crowd, o.crowd);
+    const surface = wind > 0.85 ? 'clean' : wind > 0.6 ? 'a bit bumpy' : 'choppy';
+    const why = [sizeWord(face), surface];
+    if (o.crowd != null && crowd < 0.85) why.push('busy');
+    else if (o.swellP > 13) why.push('powerful');
+    return { score: 10 * size * power * wind * crowd, face, why: why.join(', ') };
+  }
+
+  // o: { wind, gust, dir, code }
+  function kite(o) {
+    if (o.wind == null || o.dir == null) return null;
+    const p = PREFS.kite, w = Math.round(o.wind), from = SD.compass(o.dir);
+    if (o.code >= 95) return { score: 0, why: 'Thunderstorms' };
+    const spots = p.spots.map((s) => ({ name: s.name, f: curve(p.angle, angle(o.dir, s.facing)) })).sort((a, b) => b.f - a.f);
+    const best = spots[0], speed = curve(p.wind, o.wind), gust = curve(p.gust, o.gust / Math.max(1, o.wind));
+    let why;
+    if (speed === 0) why = o.wind < 15 ? `${w} kn, too light` : `${w} kn, too strong`;
+    else if (best.f === 0) why = `${from} blows offshore`;
+    else why = `${best.name}, ${w} kn ${from}` + (gust < 0.8 ? ', gusty' : '');
+    return { score: 10 * speed * best.f * gust, spot: best.f > 0 ? best.name : null, why };
+  }
+
+  // Best daylight hour still to come: today's if there is any daylight left, otherwise tomorrow's.
+  function best(hours, daily, rate, now) {
+    for (const d of daily) {
+      if (d.sunset - 3600e3 < now) continue;
+      let top = null;
+      for (const h of hours) {
+        if (h.t < Math.max(now, d.sunrise - 1800e3) || h.t > d.sunset - 1800e3) continue;
+        const r = rate(h);
+        if (r && (!top || r.score > top.score + 0.25)) top = Object.assign({ t: h.t }, r);
+      }
+      if (top) return Object.assign(top, { tomorrow: SD.localDateKey(d.t) !== SD.localDateKey(now) });
+    }
+    return null;
+  }
+  // Marine and wind forecasts joined by hour, ready for surf().
+  function surfHours(marine, weather) {
+    const wind = new Map(weather.hourly.map((h) => [h.t, h]));
+    return marine.hourly.filter((h) => wind.has(h.t)).map((h) => {
+      const w = wind.get(h.t);
+      return { t: h.t, swellH: h.swell_wave_height, swellP: h.swell_wave_period, swellDir: h.swell_wave_direction, wind: SD.knots(w.wind_speed_10m), windDir: w.wind_direction_10m, crowd: null };
+    });
+  }
+
+  // ---------------------------------------------------------------- rain
+  // Open-Meteo's hourly rain is the total for the hour BEFORE the timestamp, so 3pm-4pm is stored at 4pm.
+  function rainHours(hourly, now, count) {
+    const rows = hourly.filter((h) => h.t > now).map((h) => ({ from: h.t - 3600e3, mm: h.precipitation || 0, prob: h.precipitation_probability || 0 }));
+    return rows.slice(0, count);
+  }
+  const wet = (r) => r.mm >= 0.1 && r.prob >= 35;
+  // One line for the rest of the day.
+  function rainText(hourly, now) {
+    const rows = rainHours(hourly, now, 30).filter((r) => SD.localDateKey(Math.max(r.from, now)) === SD.localDateKey(now));
+    if (!rows.length) return '';
+    const i = rows.findIndex(wet);
+    if (i < 0) return Math.max(...rows.map((r) => r.prob)) >= 35 ? 'Slight chance of rain today' : 'No rain expected today';
+    if (i > 0) return 'Rain likely from ' + SD.fmtTimeShort(rows[i].from);
+    const dry = rows.findIndex((r) => !wet(r));
+    return dry < 0 ? 'Rain likely for the rest of today' : 'Rain likely until ' + SD.fmtTimeShort(rows[dry].from);
+  }
+
+  SD.rate = { PREFS, surf, kite, best, surfHours, waveFace, rainHours, rainText, wet };
+})();

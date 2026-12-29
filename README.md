@@ -6,7 +6,7 @@ A static web page that runs 24/7 on a screen in the kitchen. It shows live beach
 |---|---|---|
 | [`a.html`](a.html) | **Cam Hero**: big live cam with a column of numbers beside it, plus a wind forecast and radar | When the beach view is the point |
 | [`b.html`](b.html) | **Data Wall**: four huge numbers, wind and tide charts, two cams, radar | Reading from across the room |
-| [`c.html`](c.html) | **Ambient** ⭐ (owner's pick): Maroubra North and South fill the screen, with a clock, beach temp, wind in **knots** with a direction arrow, UV and sea overlaid. `?view=split` (default) shows the cams side by side; `?view=swipe` shows one at a time, switched by swiping, tapping the dots or the arrow keys | The everyday screen |
+| [`c.html`](c.html) | **Version C** ⭐ (owner's pick): one picture at a time with arrows and zoom (Maroubra North, Maroubra South, Malabar, Little Bay, Yarra Bay, radar), 0-10 ratings for crowds, surf and kiting, plus temperature, wind in **knots**, UV and sea | The everyday screen |
 
 `index.html` links to all three. Screenshots are in `docs/screenshots/`.
 
@@ -19,26 +19,37 @@ A static web page that runs 24/7 on a screen in the kitchen. It shows live beach
 python3 -m http.server 8000     # then open http://localhost:8000/
 ```
 
-URL options are `?theme=day|night|auto`, `?reload=03:30` and `?debug` (health panel). For A and B there's also `?cams=maroubra_north,maroubra_south,...`. Version C has these:
-- `?view=split|swipe` switches between side by side and one cam at a time.
-- `?rotate=60` makes swipe view flip cams by itself every N seconds. It's off by default.
-- `?cams=coogee_beach,malabar_beach` sets the backup beaches.
+URL options are `?theme=day|night|auto`, `?reload=03:30` and `?debug` (health panel). `?cams=maroubra_north,little_bay,...` sets the cams. Version C also has `?rotate=60`, which moves to the next picture by itself every N seconds (off by default).
 
-In swipe view:
-- The cam you pick is remembered across reloads.
-- If the cam on screen dies, it switches to the other Maroubra cam by itself.
-- In split view, a dead cam is replaced by a backup beach labelled "(backup)", never by a duplicate of the other Maroubra cam.
+In Version C:
+- Change picture with the on-screen arrows, a swipe or the arrow keys. The choice is remembered across reloads.
+- Zoom with the + and − buttons or two fingers; drag to look around when zoomed in.
+- If the cam on screen dies, it shows the next working one, then returns when yours recovers.
+- The cam on screen refreshes every 30 s, the others every 5 min.
 
-**Preview for a Claude artifact:** `node tools/build-preview.js` records the live page into `dist/preview.html`, a snapshot with the clock frozen and a "Not live" banner. Artifact pages can't request outside hosts, so a **live** dashboard can't run there. Use `dist/maroubra.html` or real hosting for that.
+Claude artifact pages can't request outside hosts, so the live dashboard can't run as an artifact.
+
+## Ratings (Version C)
+
+The ratings are about fun, **not safety**. The numbers to tweak are in `PREFS` in `js/ratings.js`.
+
+- **Busy (0-10)** is measured from the cam pictures in the browser (`js/crowd.js`): how much of the sand is covered by people, towels, tents and shade. It isn't a head count, and it doesn't see people in the water.
+  - The scale starts from one real day (29 Dec 2026, a hot holiday afternoon). After 14 days each cam's own quiet and busy days take over, using up to 400 days of history. The history is stored per device.
+  - On the radar slide it shows the average of Maroubra North and South.
+  - Weak spots: long evening shadows, seaweed, wet sand and rain on the lens. A cam that gets moved needs its sand outline redrawn.
+- **Surf for you** rates Maroubra for someone catching green waves who likes waist to chest high: wave size x swell period x wind x crowd. Wave size is estimated from the offshore swell (Komar-Gaughan formula). "Best today" is the best daylight hour left and ignores crowds, because those can't be forecast.
+- **Kiting** rates Botany Bay for 18-28 kn: wind speed x direction x gustiness, picking the better of Kurnell (N-facing) and Brighton-Le-Sands (E-facing). Yarra Bay is left out because Spots4Kite lists kitesurfing as banned there by Randwick Council. The council's own Yarra Bay page doesn't mention it, so check.
 
 ## Data sources (verified 3 Dec 2026)
 
 | What | Source | Key? | CORS | Refresh | Notes |
 |---|---|---|---|---|---|
 | Weather, wind, UV, sun times | Open-Meteo forecast | no | ✅ `*` | 10 min | See "temperature caveat" below |
-| Inland temperature | Open-Meteo (land cell ~8 km inland) | no | ✅ | 15 min | |
+| Inland temperature, conditions | Open-Meteo (land cell ~8 km inland) | no | ✅ | 15 min | The sea cell reported fog on a sunny beach, so the conditions label uses land |
+| Botany Bay wind | Open-Meteo (sea cell) | no | ✅ | 15 min | The nearest land cell reads far lighter and gustier |
+| Rain forecast map (+30 to +120 min) | Open-Meteo, 8x8 grid | no | ✅ | 30 min | Only while the radar is showing: 64 calls each time, and the free limit is 10,000 a day |
 | Swell, waves, water temp, tide | Open-Meteo Marine | no | ✅ | 30 min | Tide comes from the model's sea level, not BOM tide tables |
-| Rain radar | RainViewer | no | ✅ | 5 min | Free tier stops at **zoom 7**, so the map is upscaled |
+| Rain radar (last hour) | RainViewer | no | ✅ | 5 min | Free tier stops at **zoom 7**, so the map is upscaled |
 | Basemap | Esri gray canvas | no | n/a (img) | | CARTO now needs an API key |
 | Cams | Randwick Council snapshots (`randwickcc-thumb.secdn.net`) | no | ✅ `*` | 30 s poll | 1280×720 JPEG, updates about every 60 s |
 
@@ -82,7 +93,7 @@ The dashboard uses the sea-side cell, labelled "Beach", because its wind matched
 
 ### Self-test
 ```bash
-node tests/run.js            # 22 checks, about 15 min (simulates hours with a fake clock)
+node tests/run.js            # all checks, 10 min or more (simulates hours with a fake clock)
 node tests/run.js --only cam # a subset
 node tests/run.js --live     # screenshots against the real APIs
 tests/record-fixtures.sh     # refresh the recorded API responses
@@ -102,6 +113,7 @@ The suite covers:
 
 ## Known limitations
 - The cams are snapshots (about 1 per minute), not video. That's limited by the council's stream restrictions.
+- The rain map after "Now" is a weather model, not radar. It shows broad rain areas and will miss small showers.
 - Radar is coarse at street level (RainViewer free tier, zoom 7). It's fine for "is rain coming", not for "is it raining on my street".
 - Tide times come from a global ocean model. Expect them to be close to the BOM tide tables but not exact. Spot-check them against the BOM Botany Bay tide times for a week.
 - UV is forecast, not measured.

@@ -20,6 +20,7 @@
     // reality a few km back from the water.
     beach: { lat: num('lat', -33.95), lon: num('lon', 151.257) },
     inland: { lat: -33.92, lon: 151.2 },
+    bay: { lat: -33.99, lon: 151.2 },
     tz: 'Australia/Sydney',
     // Direction the beach faces (degrees). Maroubra faces roughly ESE.
     // Offshore wind blows FROM the opposite direction (land -> sea).
@@ -123,9 +124,9 @@
       label: 'Inland temp', interval: 15 * 60e3, staleAfter: 45 * 60e3, veryStaleAfter: 3 * 3600e3,
       async fetch() {
         const c = SD.config;
-        const url = OM + '?' + q({ latitude: c.inland.lat, longitude: c.inland.lon, cell_selection: 'land', timezone: c.tz, timeformat: 'unixtime', current: 'temperature_2m,apparent_temperature', daily: 'temperature_2m_max', forecast_days: 1 });
+        const url = OM + '?' + q({ latitude: c.inland.lat, longitude: c.inland.lon, cell_selection: 'land', timezone: c.tz, timeformat: 'unixtime', current: 'temperature_2m,apparent_temperature,weather_code', daily: 'temperature_2m_max', forecast_days: 1 });
         const d = await SD.fetchJSON(url);
-        return { temp: d.current.temperature_2m, feels: d.current.apparent_temperature, max: d.daily.temperature_2m_max[0], modelTime: d.current.time * 1000 };
+        return { temp: d.current.temperature_2m, feels: d.current.apparent_temperature, max: d.daily.temperature_2m_max[0], code: d.current.weather_code, modelTime: d.current.time * 1000 };
       },
     },
     marine: {
@@ -147,7 +148,30 @@
       dataTime: (d) => d.frames.length ? d.frames[d.frames.length - 1].time * 1000 : 0,
       async fetch() {
         const d = await SD.fetchJSON('https://api.rainviewer.com/public/weather-maps.json');
-        return { host: d.host, frames: (d.radar && d.radar.past || []).slice(-6) };
+        return { host: d.host, frames: (d.radar && d.radar.past || []).slice(-7) };
+      },
+    },
+    // Wind on Botany Bay itself (kite rating). The sea cell matters: the nearest land cell reads far lighter and gustier.
+    bay: {
+      label: 'Bay wind', interval: 15 * 60e3, staleAfter: 45 * 60e3, veryStaleAfter: 3 * 3600e3,
+      async fetch() {
+        const c = SD.config, v = 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code';
+        const d = await SD.fetchJSON(OM + '?' + q({ latitude: c.bay.lat, longitude: c.bay.lon, cell_selection: 'sea', timezone: c.tz, timeformat: 'unixtime', wind_speed_unit: 'kn', forecast_days: 2, current: v, hourly: v }));
+        const pick = (o) => ({ wind: o.wind_speed_10m, gust: o.wind_gusts_10m, dir: o.wind_direction_10m, code: o.weather_code });
+        return { current: pick(d.current), hourly: zipHourly(d.hourly).map((h) => Object.assign({ t: h.t }, pick(h))) };
+      },
+    },
+    // Forecast rain on a grid around Sydney, for the "+30 min" radar frames (RainViewer no longer offers a forecast).
+    // Each grid point counts as one API call, so this only runs while the radar is on screen (see SD.sources.raingrid.active).
+    raingrid: {
+      label: 'Rain forecast map', interval: 30 * 60e3, staleAfter: 75 * 60e3, veryStaleAfter: 3 * 3600e3, active: () => false,
+      async fetch() {
+        const c = SD.config, n = 8, step = 0.3, lat = [], lon = [];
+        const top = c.beach.lat + (step * (n - 1)) / 2, left = c.beach.lon - (step * (n - 1)) / 2;
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { lat.push((top - y * step).toFixed(3)); lon.push((left + x * step).toFixed(3)); }
+        const d = await SD.fetchJSON(`${OM}?latitude=${lat}&longitude=${lon}&minutely_15=precipitation&forecast_minutely_15=13&timeformat=unixtime`);
+        if (!Array.isArray(d) || d.length !== n * n) throw new Error('unexpected rain grid');
+        return { n, step, top, left, times: d[0].minutely_15.time.map((t) => t * 1000), mm: d.map((p) => p.minutely_15.precipitation) };
       },
     },
     beachwatch: {
@@ -228,6 +252,7 @@
     const src = SD.sources[key];
     clearTimeout(timers[key]);
     if (src.running) return;
+    if (src.active && !src.active()) { timers[key] = setTimeout(() => runSource(key), 60e3); return; }
     src.running = true;
     try {
       const data = await src.fetch();
@@ -255,8 +280,9 @@
   SD.refresh = (key) => (key ? runSource(key) : Object.keys(SD.sources).forEach(runSource));
   SD.failures = (key) => fails[key] || 0;
 
+  let started = [];
   SD.start = function (keys) {
-    keys = keys || Object.keys(SD.sources);
+    keys = started = keys || Object.keys(SD.sources);
     keys.forEach((k) => {
       const cached = restore(k);
       if (cached) { SD.state[k] = cached; SD.emit(k); }
@@ -267,7 +293,7 @@
 
   // Back online / screen shown again: refresh anything older than its interval right away.
   function refreshOverdue() {
-    Object.keys(SD.sources).forEach((k) => {
+    started.forEach((k) => {
       const s = SD.state[k];
       if (!s || Date.now() - s.t > SD.sources[k].interval || fails[k]) runSource(k);
     });
@@ -366,6 +392,12 @@
     95: ['Thunderstorm', 'storm'], 96: ['Storm, hail', 'storm'], 99: ['Storm, hail', 'storm'],
   };
   SD.weatherText = (code) => (WMO[code] || ['–'])[0];
+  // The sea-side cell sometimes reports fog on a sunny beach (seen 29 Dec 2026), so conditions come from the land cell.
+  SD.conditionCode = (w, inland) => {
+    if (inland && inland.code != null) return inland.code;
+    const { code, cloud } = w.current;
+    return code === 45 || code === 48 ? (cloud > 80 ? 3 : cloud > 40 ? 2 : 1) : code;
+  };
   SD.weatherKind = (code) => (WMO[code] || [null, 'cloud'])[1];
 
   // ---------------------------------------------------------------- theme (day / night)

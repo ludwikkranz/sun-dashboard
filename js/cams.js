@@ -17,7 +17,8 @@
     /**
      * @param {HTMLElement} root  element containing  img.cam-a, img.cam-b (cross-fade pair) and [data-cam-label], [data-cam-status]
      * @param {string[]} list     cam ids in preference order
-     * @param {object} opts       { rotateMs: 0 = no rotation; otherwise cycles through healthy cams }
+     * @param {object} opts       { rotateMs: 0 = no rotation; otherwise cycles through healthy cams,
+     *                            refreshMs: () => ms between polls, onImage: (id, img) => called with each new picture }
      */
     constructor(root, list, opts = {}) {
       this.root = root;
@@ -79,9 +80,19 @@
       return snap;
     }
 
+    // One poll at a time, so an extra kick (cam brought on screen) can't start a second timer chain.
     async poll() {
+      if (this.polling) return;
+      this.polling = true;
+      try { await this.pollOnce(); } finally { this.polling = false; }
+    }
+
+    // Working right now: used to decide whether to leave this cam on screen.
+    ok() { const h = this.health[this.current]; return h.lastOk > 0 && !h.frozen && h.fails < 3 && !this.allDown; }
+
+    async pollOnce() {
       clearTimeout(this.timer);
-      let delay = SD.config.camRefreshMs;
+      let delay = this.opts.refreshMs ? this.opts.refreshMs() : SD.config.camRefreshMs;
       const id = this.current;
       const h = this.health[id];
       try {
@@ -89,7 +100,7 @@
         if (this.opts.rotateMs && Date.now() - this.lastRotate > this.opts.rotateMs) {
           this.lastRotate = Date.now();
           const next = this.nextHealthy(this.idx);
-          if (next >= 0 && next !== this.idx) { this.idx = next; return this.poll(); }
+          if (next >= 0 && next !== this.idx) { this.idx = next; return this.pollOnce(); }
         }
         // Not rotating and not on the preferred cam: check whether the preferred one recovered (every ~5 min).
         if (!this.opts.rotateMs && this.idx !== 0 && Date.now() - (this.lastPreferredProbe || 0) > 5 * 60e3) {
@@ -103,6 +114,7 @@
         if (h.frozen) throw new Error('frozen');
         await this.show(snap.blob);
         this.allDown = 0;
+        if (this.opts.onImage) { try { this.opts.onImage(id, this.imgs[this.front]); } catch (e) { SD.health.error(e, 'crowd ' + id); } }
       } catch (e) {
         if (e.message !== 'frozen') h.fails++;
         SD.health.error(e, 'cam ' + id);

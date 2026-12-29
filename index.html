@@ -27,14 +27,13 @@
   <div class="grid">
     <a class="card" href="a.html"><div class="tag">Version A</div><h2>Cam Hero</h2><p>Large live beach cam, with the numbers in a column beside it. Wind forecast and radar are underneath.</p></a>
     <a class="card" href="b.html"><div class="tag">Version B</div><h2>Data Wall</h2><p>Four huge numbers (temp, wind, UV, sea) across the top, wind and tide charts in the middle, two cams and radar at the bottom. Easiest to read from across the room.</p></a>
-    <a class="card" href="c.html"><div class="tag">Version C</div><h2>Ambient ⭐</h2><p>Maroubra North and South fill the screen, with a clock, temperature, wind in knots with a direction arrow, UV and sea overlaid. Side-by-side view.</p></a>
-    <a class="card" href="c.html?view=swipe"><div class="tag">Version C · swipe</div><h2>Ambient, one cam at a time</h2><p>The same screen, showing one cam at a time. Swipe, tap the dots or use the arrow keys to switch between North and South.</p></a>
+    <a class="card" href="c.html"><div class="tag">Version C</div><h2>Ambient ⭐</h2><p>One picture at a time: five beach cams and the rain radar, with arrows and zoom. Ratings for crowds, surf and kiting beside it, plus temperature, wind in knots, UV and sea.</p></a>
   </div>
   <h2 style="margin-top:2rem;font-size:1.2rem">URL options</h2>
   <ul>
     <li><code>?theme=night</code> or <code>?theme=day</code> forces a theme. The default is <code>auto</code>, which goes dark after sunset.</li>
     <li><code>?cams=maroubra_south,coogee_beach</code> sets cam preference and fallback order.</li>
-    <li><code>?view=swipe</code> shows one cam at a time in Version C. <code>?rotate=60</code> makes it flip cams by itself.</li>
+    <li><code>?rotate=60</code> makes Version C move to the next picture by itself every 60 seconds.</li>
     <li><code>?debug</code> shows the health panel: source ages, failures, cam state and reloads.</li>
     <li><code>?reload=04:00</code> sets the nightly self-reload time.</li>
   </ul>

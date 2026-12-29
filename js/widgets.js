@@ -241,6 +241,7 @@
     SD.on('weather', (w) => {
       const c = w.current;
       const now = Date.now();
+      const code = SD.conditionCode(w, SD.state.inland && SD.state.inland.data);
       const todayKey = SD.localDateKey(now);
       const today = w.daily.find((d) => SD.localDateKey(d.t) === todayKey) || w.daily[0];
       const tomorrow = w.daily.find((d) => d.t > today.t);
@@ -253,7 +254,7 @@
       const next3 = w.hourly.filter((h) => h.t > now - 3600e3 && h.t < now + 3 * 3600e3);
       const rain3 = Math.max(0, ...next3.map((h) => h.precipitation_probability || 0));
       fill({
-        temp: r0(c.temp), feels: r0(c.feels), rh: r0(c.rh), cond: SD.weatherText(c.code),
+        temp: r0(c.temp), feels: r0(c.feels), rh: r0(c.rh), cond: SD.weatherText(code),
         wind: r0(c.wind), windKn: r0(SD.knots(c.wind)), gust: r0(c.gust), gustKn: r0(SD.knots(c.gust)),
         windDir: SD.compass(c.windDir), windRel: rel,
         uv: r1(c.uv).replace(/\.0$/, ''), uvCat: uvc.label, uvMax: r0(today.uvMax), uvMaxCat: uvMaxC.label,
@@ -267,7 +268,7 @@
         cell: `${w.cellLat.toFixed(2)}, ${w.cellLon.toFixed(2)}`,
       });
       fill({
-        condIcon: W.weatherIcon(c.code, c.isDay),
+        condIcon: W.weatherIcon(code, c.isDay),
         windArrow: W.windArrow(c.windDir),
         windChart: (width, height) => W.windChart(w.hourly, { hours: 24, width, height }),
         windChart12: (width, height) => W.windChart(w.hourly, { hours: 12, width, height }),

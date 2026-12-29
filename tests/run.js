@@ -43,7 +43,19 @@ function makeWorld() {
 async function mock(page, world) {
   const hit = (k) => (world.hits[k] = (world.hits[k] || 0) + 1);
   await page.route(/api\.open-meteo\.com/, (r) => {
-    const land = r.request().url().includes('cell_selection=land');
+    const url = r.request().url(), json = (o) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
+    if (url.includes('minutely_15')) { // rain grid: a rain band over the west of the map
+      hit('raingrid');
+      const n = 64, t0 = Math.floor(world.now / 900e3) * 900;
+      return json(Array.from({ length: n }, (_, i) => ({ minutely_15: { time: Array.from({ length: 13 }, (_, k) => t0 + k * 900), precipitation: Array(13).fill(i % 8 < 3 ? 1 : 0) } })));
+    }
+    if (url.includes('cell_selection=sea') && !url.includes('marine')) { // Botany Bay wind, in knots
+      hit('bay');
+      const w = JSON.parse(fs.readFileSync(path.join(FIX, 'weather.json'))), kn = (v) => (Array.isArray(v) ? v.map((x) => x / 1.852) : v / 1.852);
+      const conv = (o) => ({ time: o.time, wind_speed_10m: kn(o.wind_speed_10m), wind_gusts_10m: kn(o.wind_gusts_10m), wind_direction_10m: o.wind_direction_10m, weather_code: o.weather_code });
+      return json({ current: conv(w.current), hourly: conv(w.hourly) });
+    }
+    const land = url.includes('cell_selection=land');
     hit(land ? 'inland' : 'weather');
     if (world.weatherDown) return r.fulfill({ status: 503, body: 'down' });
     r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(FIX, land ? 'inland.json' : 'weather.json')) });
@@ -60,7 +72,7 @@ async function mock(page, world) {
     r.fulfill({
       status: 200, contentType: 'image/jpeg',
       headers: { 'access-control-allow-origin': '*', 'last-modified': new Date(lm).toUTCString() },
-      body: fs.readFileSync(path.join(FIX, id.length % 2 ? 'cam-a.jpg' : 'cam-b.jpg')),
+      body: fs.readFileSync(path.join(FIX, fs.existsSync(path.join(FIX, id + '.jpg')) ? id + '.jpg' : id.length % 2 ? 'cam-a.jpg' : 'cam-b.jpg')),
     });
   });
 }
@@ -140,8 +152,19 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2 || document.documentElement.scrollHeight > innerHeight + 2);
           assert(!overflow, 'page overflows the screen');
           // any text clipped inside cards?
-          const clipped = await page.evaluate(() => [...document.querySelectorAll('.card .val, .card .label, .rd .v, .rd .s')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 2).map((e) => e.textContent.trim().slice(0, 30)));
+          const clipped = await page.evaluate(() => [...document.querySelectorAll('.card .val, .card .label, .rd .v, .rd .s, .rate .label, .rate .why, .rate .next')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 2).map((e) => e.textContent.trim().slice(0, 30)));
           assert(!clipped.length, 'clipped text: ' + clipped.join(' | '));
+          if (f === 'c') {
+            const hits = await page.evaluate(() => {
+              const els = [...document.querySelectorAll('.stage, .clockbox .date, .clockbox .rainline, .rate, .rd .v > *, .rd .s, .rd .label, .ages')].concat([...document.querySelectorAll('.btn, .dots, .slide:first-child .cam-name, .slide:first-child .cam-status')]);
+              const box = els.map((e) => { const r = document.createRange(); r.selectNodeContents(e); const a = e.matches('.stage, .rate, .btn, .dots') ? e.getBoundingClientRect() : r.getBoundingClientRect(); return { e, a }; }).filter((x) => x.a.width && x.a.right > 0 && x.a.left < innerWidth);
+              const out = [];
+              box.forEach((p, i) => box.slice(i + 1).forEach((q) => { if (p.e.contains(q.e) || q.e.contains(p.e)) return; const w = Math.min(p.a.right, q.a.right) - Math.max(p.a.left, q.a.left), h = Math.min(p.a.bottom, q.a.bottom) - Math.max(p.a.top, q.a.top); if (w > 2 && h > 4 && !(p.e.closest('.rd') && p.e.closest('.rd') === q.e.closest('.rd'))) out.push((p.e.className || p.e.id) + ' x ' + (q.e.className || q.e.id) + ' ' + q.e.textContent.trim().slice(0, 15)); }));
+              document.querySelectorAll('.rate').forEach((c) => { if (c.scrollHeight > c.clientHeight + 2) out.push('overfull ' + c.id); if (c.querySelector('.meter').clientHeight < 3) out.push('squashed meter ' + c.id); });
+              return out;
+            });
+            assert(!hits.length, 'overlaps: ' + hits.join(' | '));
+          }
           assert(!page.errors.length, 'page errors: ' + page.errors.join('; '));
           await ctx.close();
         });
@@ -237,52 +260,108 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     await ctx.close();
   });
 
-  console.log('\n3b. Version C: two Maroubra cams, split and swipe');
-  await check('C split: both Maroubra cams shown; a dead one is backed up by another beach, not duplicated', async () => {
+  console.log('\n3b. Version C: one picture at a time, radar, ratings');
+  const shown = (page) => page.evaluate(() => { const i = Math.round(-parseFloat(document.querySelector('#track').style.transform.match(/-?[\d.]+/)[0]) / 100), s = document.querySelectorAll('#track > *')[i]; const l = s.querySelector('[data-cam-label]'); return l ? l.textContent : 'radar'; });
+  await check('C arrows step through all five cams and the radar, and wrap', async () => {
     const world = makeWorld();
     const { page, ctx } = await openPage(browser, 'c.html', { world });
-    const labels = await page.$$eval('[data-cam-label]', (els) => els.map((e) => e.textContent));
-    assert(labels.join() === 'Maroubra North,Maroubra South', 'labels: ' + labels);
-    world.camDown.maroubra_north = true;
-    await advance(page, world, 3 * 60e3, 5e3);
-    const l2 = await page.$$eval('[data-cam-label]', (els) => els.map((e) => e.textContent));
-    assert(!l2[0].includes('Maroubra') && l2[0].includes('backup') && l2[1] === 'Maroubra South', 'labels: ' + l2);
+    const seen = [await shown(page)];
+    for (let i = 0; i < 6; i++) { await page.click('#next'); seen.push(await shown(page)); }
+    assert(seen.join() === 'Maroubra North,Maroubra South,Malabar,Little Bay,Yarra Bay,radar,Maroubra North', seen.join());
+    await page.click('#prev'); assert((await shown(page)) === 'radar', 'left arrow did not wrap back to the radar');
+    assert(!page.errors.length, page.errors.join('; '));
     await ctx.close();
   });
 
-  await check('C swipe: drag switches cams, choice survives a reload', async () => {
+  await check('C swipe and zoom: drag switches, zoomed drag pans, choice survives a reload', async () => {
     const world = makeWorld();
-    const { page, ctx } = await openPage(browser, 'c.html', { world, query: '&view=swipe' });
-    const pos = () => page.$eval('#track', (e) => e.style.transform);
-    assert((await pos()) === 'translateX(0%)', 'not starting on North: ' + (await pos()));
-    await page.mouse.move(900, 400); await page.mouse.down(); await page.mouse.move(500, 400, { steps: 5 }); await page.mouse.up();
-    assert((await pos()) === 'translateX(-50%)', 'swipe left did not move to South: ' + (await pos()));
-    await page.mouse.move(600, 400); await page.mouse.down(); await page.mouse.move(580, 400); await page.mouse.up();
-    assert((await pos()) === 'translateX(-50%)', 'a 20px nudge should not switch: ' + (await pos()));
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const drag = async (dx) => { await page.mouse.move(500, 300); await page.mouse.down(); await page.mouse.move(500 + dx, 300, { steps: 5 }); await page.mouse.up(); };
+    await drag(-300); assert((await shown(page)) === 'Maroubra South', 'swipe did not switch: ' + (await shown(page)));
+    await drag(-20); assert((await shown(page)) === 'Maroubra South', 'a 20px nudge should not switch');
+    await page.click('#zin'); await page.click('#zin');
+    const tf = () => page.$$eval('.zoomer', (e) => e[1].style.transform);
+    const z = await tf(); assert(/scale\(2\.25\)/.test(z), 'zoom: ' + z);
+    await drag(-200); assert((await shown(page)) === 'Maroubra South' && (await tf()) !== z, 'zoomed drag should pan, not switch');
+    await page.click('#zout'); await page.click('#zout'); assert((await tf()) === '', 'did not zoom back out: ' + (await tf()));
     await page.reload(); await advance(page, world, 2000, 500);
-    assert((await pos()) === 'translateX(-50%)', 'choice lost after reload');
-    await page.keyboard.press('ArrowRight');
-    assert((await pos()) === 'translateX(0%)', 'arrow key did not wrap back to North');
+    assert((await shown(page)) === 'Maroubra South', 'choice lost after reload');
     await ctx.close();
   });
 
-  await check('C swipe: if the cam on screen dies, it switches to the working Maroubra cam', async () => {
-    const world = makeWorld();
-    const { page, ctx } = await openPage(browser, 'c.html', { world, query: '&view=swipe' });
-    world.camDown.maroubra_north = true;
-    await advance(page, world, 3 * 60e3, 5e3);
-    const pos = await page.$eval('#track', (e) => e.style.transform);
-    assert(pos === 'translateX(-50%)', 'did not switch to South: ' + pos);
-    await ctx.close();
-  });
-
-  await check('C shows wind in knots with a direction arrow', async () => {
+  await check('C dead cam: shows a working one, then returns', async () => {
     const world = makeWorld();
     const { page, ctx } = await openPage(browser, 'c.html', { world });
-    const r = await page.evaluate(() => ({ kn: document.querySelector('[data-f="windKn"]').textContent, unit: document.querySelector('[data-f="windKn"]').nextElementSibling.textContent, arrow: !!document.querySelector('.wind-arrow svg g[transform^="rotate"]'), tide: !!document.querySelector('[data-f^="tide"]') }));
-    const w = JSON.parse(fs.readFileSync(path.join(FIX, 'weather.json'))).current.wind_speed_10m;
-    assert(+r.kn === Math.round(w / 1.852) && r.unit === 'kn', JSON.stringify(r) + ' expected ' + Math.round(w / 1.852));
-    assert(r.arrow && !r.tide, JSON.stringify(r));
+    world.camDown.maroubra_north = true;
+    await advance(page, world, 3 * 60e3, 5e3);
+    assert((await shown(page)) === 'Maroubra South', 'did not switch: ' + (await shown(page)));
+    world.camDown.maroubra_north = false;
+    await advance(page, world, 11 * 60e3, 15e3);
+    assert((await shown(page)) === 'Maroubra North', 'did not return: ' + (await shown(page)));
+    await ctx.close();
+  });
+
+  await check('C radar: relative times from -60 to +120, zooms, only loads the forecast grid when shown', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    assert(!world.hits.raingrid, 'grid fetched while hidden');
+    await page.click('#prev'); await advance(page, world, 1500, 500); await page.waitForTimeout(300);
+    const labels = await page.$$eval('#line button', (b) => b.map((x) => x.textContent).filter(Boolean));
+    assert(labels.join() === '−60,−30,Now,+30,+60,+90,+120', labels.join());
+    await page.click('#line button:nth-last-child(4)');
+    assert((await text(page, '#frame')) === '+30 min · forecast', await text(page, '#frame'));
+    const w = () => page.$eval('.leaflet-image-layer', (e) => e.getBoundingClientRect().width);
+    const w0 = await w(); await page.click('#zin'); assert(Math.abs((await w()) / w0 - 2) < 0.1, 'map did not zoom');
+    assert((await page.$$('#rows .row')).length >= 7, 'no hourly rain');
+    for (const v of [[1280, 800], [412, 915]]) { await page.setViewportSize({ width: v[0], height: v[1] }); await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, `c-radar-${v[0]}.png`) }); }
+    const n = world.hits.raingrid;
+    await page.click('#next'); await advance(page, world, 65 * 60e3, 60e3);
+    assert(world.hits.raingrid === n, 'grid still fetched after leaving the radar');
+    assert(!page.errors.length, page.errors.join('; '));
+    await ctx.close();
+  });
+
+  await check('C ratings: crowd from the pictures, surf and kite from the forecast', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const score = (id) => page.$eval(`#${id} .v`, (e) => parseInt(e.textContent, 10));
+    const north = await score('rBusy'); await page.click('#next'); const south = await score('rBusy');
+    assert(north >= 8 && south >= 2 && south <= 5, `packed North=${north}, quieter South=${south}`);
+    assert((await score('rKite')) >= 8, 'NE 21 kn should be a great kite day: ' + (await text(page, '#rKite')));
+    const surf = await score('rSurf'); assert(surf >= 1 && surf <= 5, 'windy, crowded surf: ' + (await text(page, '#rSurf')));
+    await ctx.close();
+  });
+
+  await check('C crowd scale learns from history and ignores one-off spikes', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const r = await page.evaluate(() => {
+      const d = SD.crowd._days(), id = 'maroubra_north', before = SD.crowd.toScore(id, 0.3);
+      d[id] = Array.from({ length: 200 }, (_, i) => ['d' + i, 0.04, 0.2]); d[id][50][2] = 0.95;
+      const spike = SD.crowd.toScore(id, 0.3);
+      d[id].forEach((x, i) => { if (i % 10 === 0) x[2] = 0.6; });
+      return { before, spike, busier: SD.crowd.toScore(id, 0.3), empty: SD.crowd.toScore(id, 0.02) };
+    });
+    assert(r.spike >= r.before - 1 && r.busier < r.before - 2 && r.empty === 0, JSON.stringify(r));
+    await ctx.close();
+  });
+
+  await check('C rating rules: surf and kite scenarios, rain wording', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const r = await page.evaluate(() => {
+      const s = (o) => Math.round(SD.rate.surf(Object.assign({ swellH: 0.7, swellP: 9, swellDir: 110, wind: 5, windDir: 285, crowd: 2 }, o)).score);
+      const k = (wind, dir, gust) => Math.round(SD.rate.kite({ wind, dir, gust: gust || wind * 1.2, code: 1 }).score);
+      const now = Math.ceil(Date.now() / 3600e3) * 3600e3 - 1800e3, hr = (i, mm, p) => ({ t: now + 1800e3 + i * 3600e3, precipitation: mm, precipitation_probability: p });
+      return {
+        ideal: s({}), chop: s({ wind: 18, windDir: 105 }), big: s({ swellH: 2.2, swellP: 12 }), crowded: s({ crowd: 10 }), flat: s({ swellH: 0.05 }),
+        ne: k(22, 45), light: k(11, 45), gale: k(38, 45), west: k(22, 250), gusty: k(20, 45, 36),
+        dry: SD.rate.rainText([hr(0, 0, 5), hr(1, 0, 5)], now), later: SD.rate.rainText([hr(0, 0, 5), hr(1, 1, 80)], now), wet: SD.rate.rainText([hr(0, 1, 90), hr(1, 0, 5)], now),
+      };
+    });
+    assert(r.ideal >= 9 && r.chop <= 3 && r.big <= 1 && r.crowded < r.ideal - 2 && r.flat === 0, JSON.stringify(r));
+    assert(r.ne === 10 && r.light === 0 && r.gale === 0 && r.west === 0 && r.gusty < 7, JSON.stringify(r));
+    assert(/^No rain/.test(r.dry) && /from/.test(r.later) && /until/.test(r.wet), JSON.stringify(r));
     await ctx.close();
   });
 
@@ -298,6 +377,18 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     assert(m2.nodes < m1.nodes * 1.1 + 20, `DOM growing: ${m1.nodes} → ${m2.nodes}`);
     assert(m2.layers <= m1.layers + 1, `map layers growing: ${m1.layers} → ${m2.layers}`);
     console.log(`     (DOM ${m1.nodes}→${m2.nodes} nodes, ${m2.made} cam images, ${m2.urls} alive, map layers ${m1.layers}→${m2.layers})`);
+    await ctx.close();
+  });
+
+  await check('C 12 h simulated run on the radar: nothing piles up', async () => {
+    const world = makeWorld();
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    await page.click('#prev');
+    const count = () => page.evaluate(() => ({ nodes: document.getElementsByTagName('*').length, urls: window.__urls.made - window.__urls.revoked }));
+    await advance(page, world, 60 * 60e3, 30e3); const m1 = await count();
+    await advance(page, world, 11 * 3600e3, 120e3); const m2 = await count();
+    assert(m2.urls <= 11 && m2.nodes < m1.nodes * 1.15 + 20, JSON.stringify([m1, m2]));
+    assert(!page.errors.length, page.errors.join('; '));
     await ctx.close();
   });
 

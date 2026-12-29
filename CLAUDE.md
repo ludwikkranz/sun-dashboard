@@ -57,8 +57,11 @@ It can include other nearby beaches too.
 - `node tests/run.js` is the self-test (fixtures plus a fake clock). Run it after changes.
 - Session 3: the owner picked **Version C**. It now shows Maroubra North and South (split view by default, or `?view=swipe`). Tide was removed at the owner's request. Wind is in knots, with a shaft arrow pointing where the wind blows.
 - Git: commit everything straight to `main`. Don't create new branches (owner's instruction, 29 Dec 2026).
-- Claude artifacts block all outside requests, so they can only show a snapshot (`tools/build-preview.js`), never the live dashboard.
-- Known issue (29 Dec 2026): the sea-side weather cell reported "Fog" while both cams showed sunshine. The condition label needs a better source.
+- The site is live on GitHub Pages: https://ludwikkranz.github.io/sun-dashboard/c.html. Every push to `main` deploys.
+- Claude artifacts block all outside requests, so the live dashboard can't run there.
+- Session 4 (29 Dec 2026), owner's requests: Version C shows **one picture at a time** with left/right arrows (Maroubra North, South, Malabar, Little Bay, Yarra Bay, radar), zoom, radar times relative to now (-60 to +120 min), hourly rain beside the radar, and ratings for crowds, surf and kiting.
+- Owner's surf profile: catches green waves; ideal is waist to chest high; put off by chop, big or powerful waves, and crowds. Kiting: 18-28 kn. **Keep asking for feedback** on the ratings and tune `PREFS` in `js/ratings.js`.
+- Kiting at Yarra Bay is reportedly banned (Spots4Kite; not confirmed by the council), so it isn't rated.
 - Next: the owner tests C on a real screen, then we pick the device.
 
 ## Environment needed for the next session
