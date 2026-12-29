@@ -1,7 +1,7 @@
 // Service worker: keeps the app shell available so a reload during a network outage
 // still shows the dashboard (with cached, clearly-stale data) instead of a browser error page.
 // Network-first for our own files, so updates land as soon as the network is up.
-const CACHE = 'sun-dashboard-v6';
+const CACHE = 'sun-dashboard-v7';
 const SHELL = [
   './', 'index.html', 'a.html', 'b.html', 'c.html',
   'css/base.css', 'js/core.js', 'js/cams.js', 'js/widgets.js', 'js/crowd.js', 'js/ratings.js', 'js/nowcast.js', 'js/radar.js',

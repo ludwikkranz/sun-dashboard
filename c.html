@@ -333,9 +333,9 @@
     const dark = today && (now < today.sunrise - 1800e3 || now > today.sunset + 900e3);
     const night = { score: null, why: "It's dark" };
     if (w && m) {
-      const o = { swellH: m.current.swellH, swellP: m.current.swellP, swellDir: m.current.swellDir, wind: SD.knots(w.current.wind), windDir: w.current.windDir, crowd: SD.crowd.busy(MAROUBRA).score };
-      const cur = dark ? night : SD.rate.surf(o);
-      card('rSurf', 'Surf for you · Maroubra', cur, bestText(SD.rate.best(SD.rate.surfHours(m, w), w.daily, SD.rate.surf, now), dark ? null : cur));
+      const o = { swellH: m.current.swellH, swellP: m.current.swellP, swellDir: m.current.swellDir, wind: SD.knots(w.current.wind), windDir: w.current.windDir, crowd: Object.fromEntries(SD.rate.PREFS.surf.spots.map((s) => [s.name, SD.crowd.busy(s.cam === 'maroubra_north' ? MAROUBRA : s.cam).score])) };
+      const cur = dark ? night : SD.rate.surfPick(o);
+      card('rSurf', 'Surf for you · ' + ((cur && cur.spot) || 'Maroubra'), cur, bestText(SD.rate.best(SD.rate.surfHours(m, w), w.daily, SD.rate.surfPick, now), dark ? null : cur));
     } else card('rSurf', 'Surf for you · Maroubra');
     if (kite) {
       const cur = dark ? night : SD.rate.kite(kite.current);

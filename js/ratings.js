@@ -9,6 +9,14 @@
   const PREFS = {
     // Owner (29 Dec 2026): catches green waves, likes waist to chest high; put off by chop, size/power and crowds.
     surf: {
+      // facing: where the beach looks. offshore: middle of the 90 degree band of winds that blow out to sea there.
+      // swell: degrees off "facing" -> share of the swell that gets in. size: wave size compared with Maroubra.
+      spots: [
+        { name: 'Maroubra', cam: 'maroubra_north', facing: SD.config.beachFacing, offshore: SD.config.beachFacing + 180, size: 1, swell: [[60, 1], [90, 0.75], [120, 0.35], [150, 0.15]] },
+        // Deep, sheltered bay. Surf guides: about 3 ft when Maroubra is 6-10 ft, best in an easterly to south-easterly swell with a south-west wind, over reef.
+        { name: 'Malabar', cam: 'malabar_beach', facing: 125, offshore: 270, size: 0.4, swell: [[50, 1], [75, 0.6], [100, 0.2]], note: 'reef' },
+      ],
+      malabarMargin: 1, malabarMin: 4, // only suggested when it's decent and clearly better than Maroubra
       face: [[0.2, 0], [0.5, 0.5], [0.8, 1], [1.3, 1], [1.7, 0.35], [2.2, 0]], // wave face in metres -> 0..1
       period: [[3, 0.6], [6, 0.9], [8, 1], [12, 1], [16, 0.6]],               // seconds: short = weak and messy, long = powerful
       wind: {                                                                   // knots -> 0..1, by direction
@@ -41,23 +49,30 @@
   const angle = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 
   // Height of the breaking wave from the offshore swell (Komar & Gaughan 1972), reduced when the swell comes in at an angle.
-  function waveFace(h, period, dir) {
-    const exposure = curve([[60, 1], [90, 0.75], [120, 0.35], [150, 0.15]], angle(dir, SD.config.beachFacing));
-    return 0.39 * Math.pow(9.81, 0.2) * Math.pow(period * Math.pow(h * exposure, 2), 0.4);
+  function waveFace(h, period, dir, spot = PREFS.surf.spots[0]) {
+    const exposure = curve(spot.swell, angle(dir, spot.facing));
+    return spot.size * 0.39 * Math.pow(9.81, 0.2) * Math.pow(period * Math.pow(h * exposure, 2), 0.4);
   }
   const sizeWord = (m) => (m < 0.3 ? 'Flat' : m < 0.6 ? 'Knee high' : m < 1 ? 'Waist high' : m < 1.4 ? 'Chest high' : m < 1.8 ? 'Head high' : 'Overhead');
 
-  // o: { swellH, swellP, swellDir, wind (kn), windDir, crowd (0-10 or null) }
-  function surf(o) {
+  // One spot. o: { swellH, swellP, swellDir, wind (kn), windDir, crowd (0-10 or null) }
+  function surf(o, spot = PREFS.surf.spots[0]) {
     if ([o.swellH, o.swellP, o.swellDir, o.wind, o.windDir].some((v) => v == null)) return null;
-    const p = PREFS.surf, face = waveFace(o.swellH, o.swellP, o.swellDir), rel = SD.windRelation(o.windDir);
+    const p = PREFS.surf, face = waveFace(o.swellH, o.swellP, o.swellDir, spot), off = angle(o.windDir, spot.offshore), rel = off <= 45 ? 'offshore' : off >= 135 ? 'onshore' : 'cross-shore';
     const size = curve(p.face, face), power = curve(p.period, o.swellP), wind = curve(p.wind[rel], o.wind);
     const crowd = o.crowd == null ? 1 : curve(p.crowd, o.crowd);
     const surface = wind > 0.85 ? 'clean' : wind > 0.6 ? 'a bit bumpy' : 'choppy';
     const why = [sizeWord(face), surface];
     if (o.crowd != null && crowd < 0.85) why.push('busy');
     else if (o.swellP > 13) why.push('powerful');
-    return { score: 10 * size * power * wind * crowd, face, why: why.join(', ') };
+    if (spot.note) why.push(spot.note);
+    return { spot: spot.name, score: 10 * size * power * wind * crowd, face, why: why.join(', ') };
+  }
+
+  // Maroubra, or Malabar when it's clearly the better pick. o.crowd may be { Maroubra: 0-10, Malabar: 0-10 }.
+  function surfPick(o) {
+    const p = PREFS.surf, [home, other] = p.spots.map((s) => surf(Object.assign({}, o, { crowd: o.crowd && o.crowd[s.name] }), s));
+    return other && other.score >= p.malabarMin && other.score >= home.score + p.malabarMargin ? other : home;
   }
 
   // o: { bay: { wind, gust, dir, code }, umina: { ... } }. Rates every spot and returns the best one.
@@ -130,5 +145,5 @@
     return `Rain ${i === 0 ? '' : 'from '}${from} to ${SD.fmtTimeShort(rows[j].from + 3600e3)}${again ? ', then more later' : ''}, ${amount}`;
   }
 
-  SD.rate = { rainSummary, PREFS, surf, kite, best, surfHours, waveFace, rainHours, rainText, wet };
+  SD.rate = { rainSummary, PREFS, surf, surfPick, kite, best, surfHours, waveFace, rainHours, rainText, wet };
 })();

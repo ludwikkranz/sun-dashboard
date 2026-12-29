@@ -376,12 +376,15 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
       const now = Math.ceil(Date.now() / 3600e3) * 3600e3 - 1800e3, hr = (i, mm, p) => ({ t: now + 1800e3 + i * 3600e3, precipitation: mm, precipitation_probability: p });
       return {
         ideal: s({}), chop: s({ wind: 18, windDir: 105 }), big: s({ swellH: 2.2, swellP: 12 }), crowded: s({ crowd: 10 }), flat: s({ swellH: 0.05 }),
+        surfAt: [[{}], [{ swellH: 2.6, swellP: 11, swellDir: 120, windDir: 250 }], [{ swellH: 2.6, swellP: 11, swellDir: 20, windDir: 250 }], [{ swellH: 2.6, swellP: 11, swellDir: 120, wind: 20, windDir: 120 }], [{ swellH: 0.4 }], [{ swellH: 2.6, swellP: 11, swellDir: 120, windDir: 250, crowd: { Maroubra: 1, Malabar: 10 } }]].map(([o]) => { const q = SD.rate.surfPick(Object.assign({ swellH: 0.7, swellP: 9, swellDir: 110, wind: 5, windDir: 285, crowd: null }, o)); return q.spot + ' ' + Math.round(q.score); }).join(),
         ne: k(22, 45), light: k(11, 45), gale: k(38, 45), west: k(22, 290), spots: [sp(22, 45), sp(22, 106), sp(22, 180), sp(22, 225), sp(22, 290), sp(10, 160, 12, { wind: 22, gust: 26 }), sp(17, 170, 20, { wind: 21, gust: 24 }), sp(10, 160, 12, { wind: 21, gust: 24 })].join(), south: k(22, 180), gusty: k(20, 45, 36),
         dry: SD.rate.rainText([hr(0, 0, 5), hr(1, 0, 5)], now), later: SD.rate.rainText([hr(0, 0, 5), hr(1, 1, 80)], now), wet: SD.rate.rainText([hr(0, 1, 90), hr(1, 0, 5)], now),
         sums: [[0, 0, 0], [0, 2, 2], [2, 0, 2]].map((m) => SD.rate.rainSummary(SD.rate.rainHours(m.map((x, i) => hr(i, x, x ? 80 : 5)), now, 24)).replace(/\d+(:\d+)?[ap]m/g, 'T')).join('|'),
       };
     });
     assert(r.ideal >= 9 && r.chop <= 3 && r.big <= 1 && r.crowded < r.ideal - 2 && r.flat === 0, JSON.stringify(r));
+    console.log('     (' + r.surfAt + ')');
+    assert(/^Maroubra (9|10),Malabar (8|9|10),Maroubra \d+,Maroubra \d,Maroubra \d,Malabar [4-7]$/.test(r.surfAt), r.surfAt);
     assert(r.ne === 10 && r.light === 0 && r.gale === 0 && r.west === 0 && r.gusty < 7, JSON.stringify(r));
     assert(r.spots === 'Monterey,Monterey,Monterey,Yarra Bay,,Umina,Monterey,', r.spots);
     assert(r.south === 10, 'southerly at Monterey: ' + r.south);
