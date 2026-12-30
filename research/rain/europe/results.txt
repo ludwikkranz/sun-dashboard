@@ -1,0 +1,44 @@
+stn  model hours wet%  | fresh: CSIbest ETSbest BSS | day-1: CSIbest ETSbest BSS | persist 1h 2h 3h
+EDDF ecmwf_ifs 7918 11.9 | 0.44 0.39 0.354 | 0.38 0.32 0.260 | 0.48 0.35 0.29
+EDDF ukmo_globa 7918 11.9 | 0.42 0.37 0.328 | 0.36 0.31 0.241 | 0.48 0.35 0.29
+EGLL ecmwf_ifs 7912 13.7 | 0.44 0.38 0.342 | 0.39 0.32 0.261 | 0.46 0.37 0.32
+EHAM ukmo_globa 7871 19.1 | 0.46 0.38 0.317 | 0.39 0.30 0.233 | 0.55 0.44 0.37
+LFPG ecmwf_ifs 7877 10.1 | 0.38 0.33 0.331 | 0.37 0.31 0.262 | 0.49 0.37 0.31
+LFPG ukmo_globa 7877 10.1 | 0.42 0.38 0.352 | 0.36 0.30 0.262 | 0.49 0.37 0.31
+LSZH ecmwf_ifs 7913 12.7 | 0.45 0.39 0.385 | 0.43 0.37 0.320 | 0.56 0.42 0.37
+YMML icon_globa 7877 10.0 | 0.38 0.33 0.286 | 0.33 0.28 0.207 | 0.46 0.36 0.30
+YMML ukmo_globa 7877 10.0 | 0.40 0.35 0.317 | 0.33 0.27 0.206 | 0.46 0.36 0.30
+YPPH ecmwf_ifs 7881 7.0 | 0.45 0.42 0.426 | 0.38 0.35 0.339 | 0.44 0.34 0.30
+YPPH icon_globa 7881 7.0 | 0.40 0.37 0.329 | 0.35 0.31 0.243 | 0.44 0.34 0.30
+YSSY ecmwf_ifs 7845 12.8 | 0.40 0.33 0.298 | 0.33 0.25 0.197 | 0.49 0.38 0.33
+YSSY wet% 12.8 persist CSI/ETS 1h 0.49/0.44 2h 0.38/0.32 3h 0.33/0.27 median spell 2.0
+YBBN wet% 14.2 persist CSI/ETS 1h 0.49/0.43 2h 0.37/0.30 3h 0.33/0.26 median spell 2.0
+YMML wet% 10.0 persist CSI/ETS 1h 0.46/0.42 2h 0.36/0.31 3h 0.30/0.25 median spell 2.0
+YPPH wet% 7.0 persist CSI/ETS 1h 0.44/0.41 2h 0.34/0.31 3h 0.30/0.26 median spell 1.5
+EGLL wet% 13.7 persist CSI/ETS 1h 0.46/0.40 2h 0.37/0.31 3h 0.32/0.25 median spell 1.0
+EHAM wet% 19.1 persist CSI/ETS 1h 0.55/0.47 2h 0.44/0.35 3h 0.37/0.28 median spell 2.0
+EDDF wet% 11.9 persist CSI/ETS 1h 0.48/0.43 2h 0.35/0.29 3h 0.29/0.23 median spell 2.0
+LSZH wet% 12.7 persist CSI/ETS 1h 0.56/0.51 2h 0.42/0.37 3h 0.37/0.31 median spell 2.0
+LFPG wet% 10.1 persist CSI/ETS 1h 0.49/0.44 2h 0.37/0.32 3h 0.31/0.26 median spell 2.0
+EKCH wet% 11.1 persist CSI/ETS 1h 0.49/0.44 2h 0.37/0.31 3h 0.30/0.24 median spell 2.0
+LIRF wet% 6.5 persist CSI/ETS 1h 0.47/0.45 2h 0.33/0.30 3h 0.27/0.24 median spell 2.0
+LEMD wet% 5.3 persist CSI/ETS 1h 0.52/0.50 2h 0.38/0.36 3h 0.30/0.27 median spell 2.0
+EIDW wet% 20.0 persist CSI/ETS 1h 0.52/0.43 2h 0.41/0.31 3h 0.35/0.25 median spell 2.0
+LPPT wet% 7.4 persist CSI/ETS 1h 0.52/0.49 2h 0.47/0.44 3h 0.42/0.39 median spell 1.0
+
+tion YSSY 0.298 [0.24 0.35] warm 0.28 cool 0.32
+tion YPPH 0.426 [0.36 0.48] warm 0.36 cool 0.46
+tion EGLL 0.342 [0.27 0.41] warm 0.23 cool 0.4
+tion EDDF 0.354 [0.3 0.4] warm 0.26 cool 0.42
+tion LSZH 0.385 [0.31 0.44] warm 0.23 cool 0.47
+tion LFPG 0.331 [0.25 0.4 ] warm 0.2 cool 0.39
+YSSY minus Europe mean [-0.119 -0.053  0.011]
+YPPH minus Europe mean [0.005 0.074 0.136]
+day1 YSSY 0.197 [0.14 0.25] warm 0.15 cool 0.24
+day1 YPPH 0.339 [0.26 0.4 ] warm 0.32 cool 0.35
+day1 EGLL 0.261 [0.2  0.32] warm 0.18 cool 0.3
+day1 EDDF 0.26 [0.19 0.32] warm 0.14 cool 0.34
+day1 LSZH 0.32 [0.24 0.38] warm 0.17 cool 0.4
+day1 LFPG 0.262 [0.2  0.32] warm 0.15 cool 0.32
+YSSY minus Europe mean [-0.14  -0.077 -0.011]
+YPPH minus Europe mean [-0.022  0.063  0.137]
