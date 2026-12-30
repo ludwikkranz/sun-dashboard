@@ -41,6 +41,7 @@ Commercial forecasts keep no public archive, so they can only be scored from the
 - Our edge is local tuning: global systems aren't tuned for one coast.
 
 ## Data (checked 29 Dec 2026)
+- **Full catalogue of measured and forecast archives: [DATA.md](DATA.md)** (30 Dec 2026).
 - Archive: `https://thredds.nci.org.au/thredds/catalog/rq0/71/catalog.html`. Sydney (Terrey Hills), 2009 to yesterday, a scan every 5 minutes, CC BY 4.0. Cite Soderholm, Protat and Jakob 2019, doi 10.25914/5cb686a8d9450. Wollongong is radar 3.
 - A day is about 1 to 2.3 GB and downloads ran at about 1.5 MB/s in total, so fetch rain events, not everything. `pick.py` finds them from the small daily logs: 127 of 341 logged days in 2026 averaged over 1,500 km2 of echo.
 - It's a day behind, so the live page still needs RainViewer's pictures. Any method must also be checked on those.
