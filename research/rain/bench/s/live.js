@@ -1,0 +1,2 @@
+// the dashboard's present method on the benchmark grid. stdin {n, sets:[5 frames each]} -> origins every 8 cells for each step
+const N=require(process.argv[2]);let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const {n,sets}=JSON.parse(s);console.log(JSON.stringify(sets.map(fr=>{const m=N.motion(fr.map(f=>Uint8Array.from(f)),n);if(!m)return null;return Array.from({length:12},(_,k)=>{const o=[];for(let y=0;y<=n;y+=8)for(let x=0;x<=n;x+=8)o.push(...N.origin(m,x,y,k+1));return o})})))});

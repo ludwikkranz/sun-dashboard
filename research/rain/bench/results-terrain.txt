@@ -1,0 +1,51 @@
+events 231 with rain 185
+
+all: rainy events 185, whole ring kept 1.04
+  sea, over 40 km out            share 0.22  rain area    +5% [+1,+10]          rain amount    +7% [+2,+14]
+  sea, 15-40 km out              share 0.18  rain area    +5% [+1,+10]          rain amount    +5% [-4,+13]
+  sea, 0-15 km out               share 0.10  rain area    -2% [-7,+3]           rain amount    -7% [-14,+2]
+  coast, 0-15 km in              share 0.09  rain area    +1% [-4,+5]           rain amount    -4% [-11,+4]
+  inland 15-40 km, below 200 m   share 0.09  rain area    -3% [-8,+1]           rain amount    -6% [-13,+1]
+  inland 40 km+, below 200 m     share 0.06  rain area    -9% [-14,-3]          rain amount    -6% [-14,+2]
+  hills 200-600 m                share 0.21  rain area    -4% [-9,+0]           rain amount    -6% [-12,-0]
+  mountains above 600 m          share 0.06  rain area    -4% [-9,+4]           rain amount   +14% [+1,+31]
+
+onshore (towards NW-SW): rainy events 27, whole ring kept 1.03
+  sea, over 40 km out            share 0.21  rain area    +4% [-5,+14]          rain amount    +6% [-5,+22]
+  sea, 15-40 km out              share 0.20  rain area    -2% [-10,+6]          rain amount    -1% [-12,+12]
+  sea, 0-15 km out               share 0.11  rain area    -1% [-13,+10]         rain amount    +2% [-14,+18]
+  coast, 0-15 km in              share 0.11  rain area    +4% [-5,+13]          rain amount    -6% [-22,+10]
+  inland 15-40 km, below 200 m   share 0.11  rain area   -11% [-20,-5]          rain amount   -18% [-29,-11]
+  inland 40 km+, below 200 m     share 0.05  rain area    -5% [-21,+16]         rain amount    +9% [-15,+38]
+  hills 200-600 m                share 0.17  rain area   +10% [+1,+19]          rain amount    +6% [-5,+14]
+  mountains above 600 m          share 0.05  rain area   -13% [-23,-4]          rain amount   -11% [-22,+1]
+
+offshore (towards NE-SE): rainy events 126, whole ring kept 1.03
+  sea, over 40 km out            share 0.21  rain area    +4% [-1,+11]          rain amount    +6% [-0,+16]
+  sea, 15-40 km out              share 0.16  rain area    +4% [-1,+10]          rain amount    -2% [-12,+8]
+  sea, 0-15 km out               share 0.09  rain area    -1% [-6,+3]           rain amount   -11% [-19,-4]
+  coast, 0-15 km in              share 0.08  rain area    +2% [-3,+8]           rain amount    +3% [-5,+13]
+  inland 15-40 km, below 200 m   share 0.10  rain area    +2% [-3,+6]           rain amount    +1% [-6,+9]
+  inland 40 km+, below 200 m     share 0.07  rain area    -8% [-16,-3]          rain amount    -7% [-16,+2]
+  hills 200-600 m                share 0.24  rain area    -5% [-10,+0]          rain amount    -4% [-10,+2]
+  mountains above 600 m          share 0.07  rain area    -0% [-8,+9]           rain amount   +23% [+4,+48]
+
+northward: rainy events 35, whole ring kept 1.08
+  sea, over 40 km out            share 0.32  rain area    +8% [+1,+17]          rain amount   +11% [+1,+23]
+  sea, 15-40 km out              share 0.28  rain area   +12% [+2,+22]          rain amount   +14% [-1,+30]
+  sea, 0-15 km out               share 0.15  rain area    -9% [-23,+7]          rain amount    -8% [-29,+17]
+  coast, 0-15 km in              share 0.10  rain area   -13% [-22,-1]          rain amount   -24% [-36,-10]
+  inland 15-40 km, below 200 m   share 0.06  rain area   -32% [-46,-12]         rain amount   -43% [-55,-18]
+  inland 40 km+, below 200 m     share 0.01  rain area   -29% [-43,-13]         rain amount   -15% [-33,+7]
+  hills 200-600 m                share 0.08  rain area   -20% [-30,+1]          rain amount   -32% [-45,+5]
+  mountains above 600 m          share 0.02  rain area    +1% [-16,+31]         rain amount   +12% [-7,+41]
+
+southward: rainy events 26, whole ring kept 1.13
+  sea, over 40 km out            share 0.21  rain area    +3% [-7,+22]          rain amount    -6% [-20,+12]
+  sea, 15-40 km out              share 0.14  rain area   +12% [-2,+29]          rain amount   +29% [-3,+45]
+  sea, 0-15 km out               share 0.08  rain area    +7% [-5,+33]          rain amount    +9% [-17,+35]
+  coast, 0-15 km in              share 0.07  rain area    +9% [-2,+28]          rain amount    -9% [-21,+13]
+  inland 15-40 km, below 200 m   share 0.07  rain area    +8% [-2,+38]          rain amount    +1% [-9,+19]
+  inland 40 km+, below 200 m     share 0.05  rain area    -1% [-16,+32]         rain amount    +8% [-24,+59]
+  hills 200-600 m                share 0.26  rain area    -9% [-21,+0]          rain amount   -12% [-25,+6]
+  mountains above 600 m          share 0.13  rain area   -13% [-23,+2]          rain amount    -8% [-28,+14]

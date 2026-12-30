@@ -1,0 +1,17 @@
+storms 36 squares 369944
+
+hour 1: rain in 14% of squares
+  climate (mean of other storms)   Brier x1000  122.9   below ACCESS-C -17.1% [-26.1, -8.8]
+  radar nowcast                    Brier x1000   57.6   below ACCESS-C  45.2% [37.5, 53.4]
+  Bureau ACCESS-C                  Brier x1000  105.0   below ACCESS-C   0.0% [0.0, 0.0]
+  both together                    Brier x1000   57.0   below ACCESS-C  45.6% [38.4, 53.4]
+  radar nowcast, yes/no            hits/(hits+misses+false alarms) 0.54
+  ACCESS-C, yes/no                 hits/(hits+misses+false alarms) 0.20
+
+hour 2: rain in 14% of squares
+  climate (mean of other storms)   Brier x1000  123.2   below ACCESS-C -13.6% [-22.8, -4.3]
+  radar nowcast                    Brier x1000   89.1   below ACCESS-C  17.8% [9.2, 25.6]
+  Bureau ACCESS-C                  Brier x1000  108.4   below ACCESS-C   0.0% [0.0, 0.0]
+  both together                    Brier x1000   85.8   below ACCESS-C  20.9% [13.9, 27.8]
+  radar nowcast, yes/no            hits/(hits+misses+false alarms) 0.33
+  ACCESS-C, yes/no                 hits/(hits+misses+false alarms) 0.19

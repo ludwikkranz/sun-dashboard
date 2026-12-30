@@ -1,0 +1,15 @@
+# made by the scripts, too big for the repo (a copy of the radar files is in the project's shared folder)
+lists/
+polar/
+acc/
+feat/
+grow/
+base/
+cn/
+sc/
+sc2/
+pred/
+models/
+fig/
+*.npz
+__pycache__/

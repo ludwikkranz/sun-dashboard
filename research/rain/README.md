@@ -3,6 +3,8 @@
 **Goal (owner, 29 Dec 2026):** beat the Bureau of Meteorology's rain forecast for the next two hours, for Sydney.
 **Status:** pilot done, plan waiting for the owner's go-ahead. Nothing here runs on the live page yet.
 
+> **Update, 30 Dec 2026:** the scoreboard is built and first models are scored. Rules, storm sets and results are in [bench/README.md](bench/README.md), which replaces the split below.
+
 ## Scoreboard (fix this first, don't change it afterwards)
 - **Question scored:** the chance of rain (20 dBZ or more, roughly 0.6 mm/h) at each 1 km square within 100 km of the Terrey Hills radar, 10 to 120 minutes ahead. Heavy rain (35 dBZ, roughly 6 mm/h) is scored separately.
 - **Main number:** Brier error (squared gap between the chance given and what happened), averaged over 30 to 90 minutes. Lower is better.
