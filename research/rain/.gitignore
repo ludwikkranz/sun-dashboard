@@ -1,3 +1,5 @@
 grid/
 lists.json
 __pycache__/
+models/*.json
+models/*.csv
