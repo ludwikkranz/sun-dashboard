@@ -67,6 +67,7 @@ It can include other nearby beaches too.
 - Rain map after "Now" (session 5): the owner called the model forecast rubbish (rain vanished right after "Now"). It's now radar extrapolation in `js/nowcast.js`: motion from the last 5 pictures, no growth or decay. Don't go back to the Open-Meteo grid.
 - Malabar (owner, session 5): the owner surfs the **left on the reef**, and says it only works when Maroubra is really big and the swell comes from just the right direction. Measured open-sea window from the reef: about 134-156°. The 40% size factor is from a surf guide, so ask after a big south-easterly swell and tune `PREFS.surf.spots`.
 - **Rain forecasting (owner, 29 Dec 2026) is now a main goal:** beat the Bureau for Sydney, 0-2 h ahead. Plan, metric and pilot results are in `research/rain/README.md`. The owner wants the benchmark settled before the forecast goes on the dashboard. Competitors, the Sydney Airport test of 11 models and the two scoreboards are in that README.
+- **Forecast logger** (30 Dec 2026): GitHub saves our forecast, 11 models, airport reports and radar hourly to monthly releases. See `research/logger/README.md`. It runs `js/radar.js` and `js/nowcast.js` outside the browser, so run `node research/logger/test.js` after changing either.
 - Next: the owner tests C on a real screen, then we pick the device.
 
 ## Environment needed for the next session

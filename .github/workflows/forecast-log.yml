@@ -1,0 +1,36 @@
+# Saves every forecast and the measured weather once an hour. See research/logger/README.md.
+# The files go to a monthly GitHub release, not into the repo, so nothing here redeploys the live page.
+name: Forecast log
+on:
+  schedule:
+    - cron: '17 * * * *' # not on the hour, when GitHub is busiest and drops runs
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['research/logger/*.js', '.github/workflows/forecast-log.yml', 'js/radar.js', 'js/nowcast.js']
+permissions:
+  contents: write
+concurrency:
+  group: forecast-log
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: node research/logger/log.js out
+      - name: Save to this month's release
+        run: |
+          file=$(ls out/*.json.gz); month=$(basename "$file" | cut -c1-6); tag="forecast-log-${month:0:4}-${month:4:2}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --latest=false --title "Forecast log ${month:0:4}-${month:4:2}" \
+            --notes "Hourly forecasts and measurements for Sydney. Format: research/logger/README.md. Weather models: Open-Meteo.com (CC BY 4.0). Radar: RainViewer.com. Airport reports: aviationweather.gov."
+          for try in 1 2 3; do gh release upload "$tag" "$file" --clobber && exit 0; sleep 20; done; exit 1
+      - name: Note the coverage if the repo has been quiet for 30 days
+        # GitHub switches scheduled jobs off after 60 days without activity in a public repo.
+        run: |
+          [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 2592000 ] || exit 0
+          { echo 'month,hourly files saved'; for t in $(gh release list --limit 200 --json tagName -q '.[].tagName | select(startswith("forecast-log-"))' | sort); do echo "${t#forecast-log-},$(gh release view "$t" --json assets -q '.assets | length')"; done; } > research/logger/coverage.csv
+          git add research/logger/coverage.csv
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Forecast log: coverage so far' && git push
