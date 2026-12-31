@@ -1,9 +1,11 @@
-# Saves every forecast and the measured weather once an hour. See research/logger/README.md.
+# Saves every forecast and the measured weather about once an hour. See research/logger/README.md.
 # The files go to a monthly GitHub release, not into the repo, so nothing here redeploys the live page.
 name: Forecast log
 on:
   schedule:
-    - cron: '17 * * * *' # not on the hour, when GitHub is busiest and drops runs
+    # GitHub skips most scheduled starts (an hourly one ran 2 times in 16 hours), so ask every 10 minutes
+    # and stop at once if a file was saved in the last 45. If the repo goes private, every start costs a minute.
+    - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -18,16 +20,27 @@ jobs:
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
+      - name: Is a new file due?
+        id: due
+        run: |
+          last=$(gh release view "forecast-log-$(date -u +%Y-%m)" --json assets -q '[.assets[].createdAt] | max // empty' 2>/dev/null || true)
+          age=$(( $(date +%s) - $(date -d "${last:-2000-01-01}" +%s) )); echo "last file ${age}s ago"
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ $age -gt 2700 ]; then echo yes=1 >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v5
+        if: steps.due.outputs.yes
       - run: node research/logger/log.js out
+        if: steps.due.outputs.yes
       - name: Save to this month's release
+        if: steps.due.outputs.yes
         run: |
           file=$(ls out/*.json.gz); month=$(basename "$file" | cut -c1-6); tag="forecast-log-${month:0:4}-${month:4:2}"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --latest=false --title "Forecast log ${month:0:4}-${month:4:2}" \
             --notes "Hourly forecasts and measurements for Sydney. Format: research/logger/README.md. Weather models: Open-Meteo.com (CC BY 4.0). Radar: RainViewer.com. Airport reports: aviationweather.gov."
           for try in 1 2 3; do gh release upload "$tag" "$file" --clobber && exit 0; sleep 20; done; exit 1
       - name: Note the coverage if the repo has been quiet for 30 days
+        if: steps.due.outputs.yes
         # GitHub switches scheduled jobs off after 60 days without activity in a public repo.
         run: |
           [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 2592000 ] || exit 0
