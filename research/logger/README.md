@@ -17,7 +17,7 @@ Five places: Sydney Airport (YSSY), Bankstown (YSBK), Richmond (YSRI), Camden (Y
 - Each radar value is `[dBZ at the place, % of the area within 5 km with rain (20 dBZ or more), same within 15 km]`.
 - `radar.ours.<time>` is keyed by the radar picture it started from, so step 1 is that time + 10 min. `motion` is pixels (0.5 km x 4) per 10 minutes, then how well it matched. `code` is the version of the page that made it.
 - Times are Unix seconds in UTC. Runs overlap on purpose, because GitHub starts scheduled jobs late and sometimes skips one: drop repeats by time.
-- **Expect gaps.** GitHub ran the original hourly schedule only 2 times in its first 16 hours. Since 31 Dec 2026 it's asked every 10 minutes and saves when the last file is over 45 minutes old. The radar reaches back 2 hours, so pictures are lost when two files are more than 2 hours apart, and our forecasts when they are more than about 80 minutes apart.
+- **Expect gaps on 30 and 31 Dec 2026.** GitHub's scheduler ran only 2 of the first 16 hourly runs. Now each run books the next one through the `logger-pause` environment, which has a 50-minute wait timer (repo Settings > Environments); the schedule is only a backup. Delete or shorten the timer and the chain stops. The radar reaches back 2 hours, so pictures are lost when two files are more than 2 hours apart, and our forecasts when they are more than about 80 minutes apart.
 - Forecasts for a picture are worked out up to 2 hours late, but only from pictures up to that time. Rain pictures themselves arrive some minutes late; compare `radar.generated` with the newest picture.
 
 ## Where it goes

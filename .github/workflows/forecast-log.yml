@@ -1,21 +1,35 @@
 # Saves every forecast and the measured weather about once an hour. See research/logger/README.md.
 # The files go to a monthly GitHub release, not into the repo, so nothing here redeploys the live page.
 name: Forecast log
+#
+# GitHub's own scheduler skips most runs, so each run books the next one: it starts a new run, which first sits in the
+# "logger-pause" environment. That has a 50-minute wait timer (repo Settings > Environments), and waiting there uses no
+# machine. Without the timer, the booked run finds nothing due and stops, and only the schedule below is left.
 on:
   schedule:
-    # GitHub skips most scheduled starts (an hourly one ran 2 times in 16 hours), so ask every 10 minutes
-    # and stop at once if a file was saved in the last 45. If the repo goes private, every start costs a minute.
-    - cron: '7,17,27,37,47,57 * * * *'
+    - cron: '17,47 * * * *' # backup: restarts the chain if it ever breaks
   workflow_dispatch:
+    inputs:
+      booked:
+        description: Started by the previous run, so wait first
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['research/logger/*.js', '.github/workflows/forecast-log.yml', 'js/radar.js', 'js/nowcast.js']
 permissions:
   contents: write
-concurrency:
-  group: forecast-log
+  actions: write
 jobs:
+  pause:
+    if: inputs.booked
+    runs-on: ubuntu-latest
+    environment: logger-pause
+    steps:
+      - run: echo "waited"
   log:
+    needs: pause
+    if: ${{ !cancelled() && (needs.pause.result == 'success' || needs.pause.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -27,7 +41,7 @@ jobs:
         run: |
           last=$(gh release view "forecast-log-$(date -u +%Y-%m)" --json assets -q '[.assets[].createdAt] | max // empty' 2>/dev/null || true)
           age=$(( $(date +%s) - $(date -d "${last:-2000-01-01}" +%s) )); echo "last file ${age}s ago"
-          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ $age -gt 2700 ]; then echo yes=1 >> "$GITHUB_OUTPUT"; fi
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ $age -gt 2700 ]; then echo yes=1 >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v5
         if: steps.due.outputs.yes
       - run: node research/logger/log.js out
@@ -47,3 +61,14 @@ jobs:
           { echo 'month,hourly files saved'; for t in $(gh release list --limit 200 --json tagName -q '.[].tagName | select(startswith("forecast-log-"))' | sort); do echo "${t#forecast-log-},$(gh release view "$t" --json assets -q '.assets | length')"; done; } > research/logger/coverage.csv
           git add research/logger/coverage.csv
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Forecast log: coverage so far' && git push
+      - name: Book the next run
+        if: ${{ !cancelled() && steps.due.outputs.yes }}
+        # Not if one is already waiting, and not straight after a failure (a quick failure would loop): then the backup takes over.
+        run: |
+          runs="repos/$GH_REPO/actions"
+          waiting=$(for s in waiting queued pending; do gh api "$runs/workflows/forecast-log.yml/runs?status=$s" -q '.workflow_runs[].id'; done | grep -vcx "$GITHUB_RUN_ID" || true)
+          age=$(( $(date +%s) - $(date -d "$(gh api "$runs/runs/$GITHUB_RUN_ID" -q .created_at)" +%s) ))
+          echo "waiting: $waiting, this run started ${age}s ago, so far: $SO_FAR"
+          if [ "$waiting" = 0 ] && { [ "$SO_FAR" = success ] || [ $age -gt 2400 ]; }; then gh workflow run forecast-log.yml --ref main -f booked=true; fi
+        env:
+          SO_FAR: ${{ job.status }}
