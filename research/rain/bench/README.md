@@ -1,6 +1,6 @@
 # Rain benchmark for Sydney: rules and results (updated 1 Jan 2027)
 
-**Where it stands:** trained on 1,541 storms, our best mix has 11% less error than STEPS on 415 storms it never saw, which clears the 10% bar as written. Part of that lead is STEPS running with only 24 possible outcomes. Against an idealised STEPS with unlimited outcomes the lead is 8%. Against the Bureau's Sydney weather model it has 57% less error in the first hour and 31% less in the second. The 2026 storms are still sealed. Nothing here is on the dashboard.
+**Where it stands:** trained on 1,541 storms, our best mix has 11% less error than STEPS on 415 storms it never saw, which clears the 10% bar as written. Part of that lead is STEPS running with only 24 possible outcomes. Against an idealised STEPS with unlimited outcomes the lead is 8%. Against the Bureau's Sydney weather model it has 57% less error in the first hour and 31% less in the second. The 2026 storms are still sealed. A lighter version is [on the dashboard](#on-the-dashboard).
 
 The owner calls the final mix **STOMPS**. Five test storms replayed on a map, STOMPS against STEPS against the radar, one of them a clear loss: [examples](https://ludwikkranz.github.io/sun-dashboard/research/rain/examples/). Made by `s/ex1.py` and `s/ex2.py`. STOMPS has less error on 399 of the 415 test storms; the 16 losses are mostly nearly dry days.
 
@@ -31,6 +31,18 @@ The owner calls the final mix **STOMPS**. Five test storms replayed on a map, ST
 - Ranges come from redrawing whole wet spells. Full table: `results-all.txt`.
 
 **The catch with STEPS.** With 24 possible outcomes its chances are a bit grainy, which costs it about 4% in error. The standard correction takes that off (`s/fair.py`). I also ran STEPS with 96 outcomes on 20 random test storms (`s/steps96.py`). Its error fell by 1%, where the formula expects about 3%, but 20 storms are too few to tell those apart. The true lead over a large STEPS is probably 8 to 10%. So the bar was cleared by the rules we set, and would be missed against the strongest possible STEPS. Worth settling which one counts before opening 2026.
+
+## On the dashboard
+Live since 1 Jan 2027, approved by the owner. The page runs the two big nets averaged, without the trees: on the storms set aside for choosing, that scored the same as the full mix (36.19 against 36.13). It measures the rain's motion with the page's own `js/nowcast.js`, and uses one view of each net instead of eight.
+
+| Check of the page's own code | Result |
+|---|---|
+| 222 starts in the 2024 and 2025 test storms, Bureau radar redrawn as RainViewer tiles (`s/pagetest.py`) | 10.3% less error than STEPS (6.8% against unlimited outcomes), 43% less than the dashboard's old forecast. Says 5.6% on average, happens 5.8% |
+| Real RainViewer pictures, 17 places around the world where it was raining on 1 Jan 2027, 30 to 70 minutes ahead (`s/rvget.py`, `s/rvtest.py`, `s/rvjs.py`) | 5% less error than STEPS, 42% less than simply moving the rain. STEPS won in 4 of the 17 |
+
+- **RainViewer's pictures read stronger than the Bureau's raw radar:** about 4 dB at the same spot, and 20% of the area wet against 12%, in the rain of 31 Dec 2026 (`s/rvcal.py`). So "rain" on the map is a bit more generous than in the benchmark. The nets cope, because they are scored against the same pictures they see.
+- It holds up between 100 and 140 km from the middle too (9% less error than STEPS), so the map shows 140 km.
+- Still untested: a run of real Sydney rain on RainViewer's pictures. There was none to replay.
 
 ## Against the Bureau's weather model, all usable storms
 Chance of at least 0.2 mm in the hour, 420 storms, late Sep 2020 to Sep 2023, none used in training. Every source got the same small correction, fitted on other wet spells. Full table: `results-bureau-all.txt`.
@@ -116,7 +128,7 @@ Method: carry the rain forward 30 minutes by motion alone, then compare with wha
 
 ## Next, in order
 1. Agree which STEPS counts for the 10% bar.
-2. Check the single net on RainViewer's pictures, which is what the dashboard gets.
+2. Check it on Sydney rain through RainViewer, as it falls.
 3. Freeze one model and open the 2026 set once.
 4. Ideas for more: a bigger net, several nets with different random starts, nearby radars for rain that starts outside the picture.
 

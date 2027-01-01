@@ -325,7 +325,8 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     const labels = await page.$$eval('#line button', (b) => b.map((x) => x.textContent).filter(Boolean));
     assert(labels.join() === '−60,−30,Now,+30,+60,+90,+120', labels.join());
     await page.click('#line button[aria-label^="+30 "]');
-    assert((await text(page, '#frame')) === '+30 min · forecast', await text(page, '#frame'));
+    assert((await text(page, '#frame')) === '+30 min · chance of rain', await text(page, '#frame'));
+    assert(await page.isVisible('.key .k2') && !(await page.isVisible('.key .k1')), 'the key should explain the chance colours');
     const zoom = () => page.$$eval('#radar img.leaflet-tile', (e) => Math.max(...e.map((x) => +x.src.match(/tile\/(\d+)/)[1])));
     const z0 = await zoom(); await page.click('#rin'); await page.waitForTimeout(300); assert((await zoom()) === z0 + 1, 'map did not zoom');
     assert((await page.$$('#rainTable tr')).length === 25, 'no hourly rain');
@@ -443,6 +444,36 @@ const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
     assert(px > 1000, 'nothing drawn at +60 min');
     assert(!page.errors.length, page.errors.join('; '));
     await ctx.close();
+  });
+
+  const drawn = (page) => page.evaluate(() => { const l = [...document.querySelectorAll('#radar .rainlayer')].find((e) => +e.style.opacity > 0); return l ? [...l.querySelectorAll('canvas')].reduce((s, c) => s + c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 0).length, 0) : 0; });
+
+  await check('C STOMPS: the chance of rain is highest where the storm is heading', async () => {
+    const world = makeWorld(); world.storm = true;
+    const { page, ctx } = await openPage(browser, 'c.html', { world });
+    const got = await page.evaluate(async (storm) => { // ask the nets directly: same storm, same way of calling as js/radar.js
+      const S = SD.stomps, B = SD.config.beach, W = 1536, x0 = 116 * 512, y0 = 75 * 512, pic = (i) => { const a = new Uint8Array(W * W); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const d = Math.hypot(x0 + x - storm.x - i * storm.dx, y0 + y - storm.y - i * storm.dy); if (d < storm.r) a[y * W + x] = d < storm.r / 2 ? 105 : 75; } return a; };
+      const flat = (v) => new Array(25).fill(v), P = S.places(B.lat, B.lon);
+      const out = await S.run({ lat: B.lat, lon: B.lon, time: 1798000000, pics: [6, 5, 3, 1].map(pic), x0, y0, w: W, motion: { u: flat(storm.dx / 4), v: flat(storm.dy / 4), n: 384 }, mx: x0 / 4, my: y0 / 4, coarse: 4 });
+      return out.map((f, s) => { let top = 0, X = 0, Y = 0, n = 0; f.forEach((v, i) => { top = Math.max(top, v); if (v > 60) { X += v * ((i % 160) * 2 - 159); Y += v * (((i / 160) | 0) * 2 - 159); n += v; } }); const at = P.toPx(X / n, Y / n); return [top / 250, at[0] - storm.x - (7 + s) * storm.dx, at[1] - storm.y - (7 + s) * storm.dy]; });
+    }, STORM);
+    assert(got.length === 12 && got[0][0] > 0.9, 'sure of the next 10 minutes: ' + got[0]);
+    [0, 2].forEach((s) => assert(Math.hypot(got[s][1], got[s][2]) < 12 + 6 * s, `+${(s + 1) * 10} min is off by ${got[s].slice(1)} pixels`));
+    await ctx.close();
+  });
+
+  await check('C STOMPS cannot run: the moved radar picture takes over', async () => {
+    for (const broken of [/stomps\.bin/, /stomps\.js\?|stomps-.*wasm/]) {
+      const world = makeWorld(); world.storm = true;
+      const { page, ctx } = await openPage(browser, 'c.html', { world });
+      await ctx.route(broken, (r) => r.abort());
+      await page.evaluate(() => scrollTo(0, 1e5)); await page.click('#line button[aria-label^="+60 "]');
+      assert((await text(page, '#frame')) === '+60 min · forecast', await text(page, '#frame'));
+      let px = 0; for (let i = 0; i < 40 && !px; i++) { await advance(page, world, 200, 50); await page.waitForTimeout(150); px = await drawn(page); }
+      assert(px > 1000, 'nothing drawn at +60 min without STOMPS');
+      assert(!page.errors.length, page.errors.join('; '));
+      await ctx.close();
+    }
   });
 
   await check('C 12 h simulated run on the radar: nothing piles up', async () => {

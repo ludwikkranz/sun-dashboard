@@ -60,11 +60,12 @@
   .play { width: 3.6rem; min-width: 44px; border: 0; border-radius: 10px; background: rgba(0,0,0,0.65); color: #fff; padding: 0; display: grid; place-items: center; }
   .play svg { width: 1.6rem; height: 1.6rem; fill: currentColor; } .play .b, .play.playing .a { display: none; } .play.playing .b { display: block; }
   .key { position: absolute; z-index: 500; left: 0.8rem; top: 4.4rem; background: rgba(0,0,0,0.65); border-radius: 10px; padding: 0.35rem 0.7rem 0.45rem; font-size: 0.9rem; }
-  .key div { display: flex; justify-content: space-between; } .key span { display: flex; margin-top: 0.2rem; } .key i { width: 0.8rem; height: 0.6rem; }
+  .key div div { display: flex; justify-content: space-between; } .key .k2, .chance .key .k1 { display: none; } .chance .key .k2 { display: block; } .key .k2 i { width: 1.5rem; } .key span { display: flex; margin-top: 0.2rem; } .key i { width: 0.8rem; height: 0.6rem; }
   .line { flex: 1; display: flex; gap: 3px; background: rgba(0,0,0,0.65); border-radius: 10px; padding: 0.4rem; }
   .line button { flex: 2; min-width: 0; color: #fff; border: 0; background: rgba(255,255,255,0.16); border-radius: 6px; min-height: 2.4rem; padding: 0; font-size: 1.1rem; font-weight: 650; }
   .line button.minor { flex: 1; }
   .line button.fc { background: rgba(90,170,255,0.28); }
+  .line button.wait { animation: wait 1.6s ease-in-out infinite alternate; } @keyframes wait { to { opacity: 0.45; } }
   .line button.on { background: #fff; color: #000; }
   .rain { padding: 1.1rem 1.2rem 0.8rem; position: relative; }
   .rain h2 { margin: 0 0 0.9rem; font-size: 1.7rem; line-height: 1.2; }
@@ -199,7 +200,7 @@
   <h1>Rain radar <small data-f="rainText"></small></h1>
   <div class="radar" id="radar" data-stale-of="radar">
     <div class="mapbox"><div class="map" id="map"></div><div class="frame" id="frame">Radar</div>
-      <div class="key"><div><b>Light</b><b>Heavy</b></div><span id="key"></span></div>
+      <div class="key"><div class="k1"><div><b>Light</b><b>Heavy</b></div><span id="key"></span></div><div class="k2"><div><b>10%</b><b>100%</b></div><span id="key2"></span></div></div>
       <button class="btn" id="rin" aria-label="Zoom map in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <button class="btn" id="rout" aria-label="Zoom map out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <div class="ctl"><button class="play" id="play"><svg class="a" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><div class="line" id="line"></div></div>
@@ -214,6 +215,7 @@
 <script src="js/crowd.js"></script>
 <script src="js/ratings.js"></script>
 <script src="js/nowcast.js"></script>
+<script src="js/stomps.js"></script>
 <script src="js/radar.js"></script>
 <script>
 (function () {
@@ -241,6 +243,7 @@
   // ---------------------------------------------------------------- radar section: only runs while it's scrolled into view
   const radar = SD.radarView({ map: $('map'), label: $('frame'), line: $('line'), play: $('play') });
   $('key').innerHTML = SD.radarColours.BOM.map(([, c]) => `<i style="background:#${c.toString(16).padStart(6, '0')}"></i>`).join('');
+  $('key2').innerHTML = [0.1, 0.22, 0.35, 0.5, 0.65, 0.8, 0.9, 1].map((p) => `<i style="background:${SD.radarColours.chance(p)}"></i>`).join('');
   $('rin').onclick = () => radar.zoom(1);
   $('rout').onclick = () => radar.zoom(-1);
   if (radar.map) { const lim = () => { const z = radar.map.getZoom(); $('rin').disabled = z >= radar.map.getMaxZoom(); $('rout').disabled = z <= radar.map.getMinZoom(); }; radar.map.on('zoomend', lim); lim(); }

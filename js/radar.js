@@ -1,7 +1,7 @@
 /*
  * Radar section: the last hour of measured radar, then two hours of forecast, labelled relative to now
- * (-30 min, Now, +30 min). The forecast carries the newest picture along the motion measured on the previous ones
- * (js/nowcast.js). Tiles and animation only run while the section is on screen.
+ * (-30 min, Now, +30 min). The forecast is STOMPS, a chance of rain (js/stomps.js). If that can't run, the newest picture
+ * is carried along the motion measured on the previous ones instead (js/nowcast.js). Tiles and animation only run while the section is on screen.
  */
 (function () {
   'use strict';
@@ -170,7 +170,55 @@
     return l;
   };
 
-  SD.radarColours = { BOM, toBom, _fields: fields, _shrink: shrink, _motion: motionOf, _forecast: forecastField };
+  // ---------------------------------------------------------------- STOMPS: the chance of rain, in blue
+  const CHANCE_KM = 140; // checked against the radar out to this far from the beach
+  const BLUE = [[0.05, 0xcde2fb, 0], [0.12, 0xb7d3f6, 190], [0.3, 0x86b6ef, 215], [0.5, 0x3987e5, 225], [0.7, 0x1c5cab, 235], [1, 0x0a2547, 240]]; // chance, colour, opacity
+  const blues = (() => {
+    const px = new Uint8ClampedArray(251 * 4);
+    for (let i = 0; i < 251; i++) {
+      const p = i / 250, k = BLUE.findIndex((b) => b[0] >= p); if (k < 1) continue;
+      const a = BLUE[k - 1], b = BLUE[k], t = (p - a[0]) / (b[0] - a[0]), m = (v) => ((a[1] >> v) & 255) * (1 - t) + ((b[1] >> v) & 255) * t;
+      px.set([m(16), m(8), m(0), a[2] * (1 - t) + b[2] * t], i * 4);
+    }
+    return new Uint32Array(px.buffer);
+  })();
+  const chanceColour = (p) => { const v = new Uint8Array(blues.buffer, Math.round(p * 250) * 4, 3); return `rgb(${v[0]},${v[1]},${v[2]})`; };
+  // The chance of rain over the next two hours from these radar pictures: 12 fields, 10 minutes apart.
+  async function stomps(host, frames) {
+    const last = frames[frames.length - 1].time, W = 3 * S;
+    const pics = await Promise.all([0, 10, 30, 50].map((m) => {
+      const f = frames.find((q) => Math.abs(last - m * 60 - q.time) <= 120);
+      if (!f) throw new Error(`no radar picture from ${m} min before the newest`);
+      return patch((...a) => field(host + f.path, ...a), 7, mid[0] * S, mid[1] * S, W, W).then((p) => p || new Uint8Array(W * W));
+    }));
+    const m = (await motionOf(frames.map((f) => host + f.path))) || { u: new Array(25).fill(0), v: new Array(25).fill(0), n: 3 * C }; // hardly any rain to measure: take it as standing still
+    return SD.stomps.run({ lat: B.lat, lon: B.lon, time: last, pics, x0: mid[0] * S, y0: mid[1] * S, w: W, motion: { u: m.u, v: m.v, n: m.n }, mx: AREA.x, my: AREA.y, coarse: COARSE });
+  }
+  // Draw one map tile of a chance field (160 x 160 squares of 2 km around the beach), smoothly, with nothing outside the circle.
+  function drawChance(c, f, p) {
+    const n = c.width, F = SD.stomps.N, g = c.getContext('2d'), im = g.createImageData(n, n), px = new Uint32Array(im.data.buffer), row = new Float32Array(F), world = S * 128, k = world / (1 << p.z) / n, at = SD.stomps.places(B.lat, B.lon);
+    const taps = (u) => { const j = Math.floor(u), t = u - j; return [j - 1, (1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6]; };
+    for (let y = 0; y < n; y++) {
+      const Y = (p.y * n + y + 0.5) * k, a = at.toKm(p.x * n * k, Y), b = at.toKm((p.x + 1) * n * k, Y), km = a[1], half = CHANCE_KM * CHANCE_KM - km * km;
+      if (half <= 0) continue;
+      const [j, w0, w1, w2, w3] = taps((km + F - 1) / 2), q = j * F, dx = (b[0] - a[0]) / n, r = Math.sqrt(half);
+      for (let i = 0; i < F; i++) row[i] = f[q + i] * w0 + f[q + F + i] * w1 + f[q + 2 * F + i] * w2 + f[q + 3 * F + i] * w3;
+      const from = Math.max(0, Math.ceil((-r - a[0]) / dx - 0.5)), to = Math.min(n, Math.floor((r - a[0]) / dx + 0.5));
+      for (let x = from; x < to; x++) { const u = (a[0] + (x + 0.5) * dx + F - 1) / 2, i = u | 0, t = u - i, s = 1 - t; px[y * n + x] = blues[(row[i - 1] * s * s * s + row[i] * (3 * t * t * t - 6 * t * t + 4) + row[i + 1] * (3 * t * t + 3 * t + 1 - 3 * t * t * t) + row[i + 2] * t * t * t) / 6 + 0.5 | 0]; }
+    }
+    g.putImageData(im, 0, 0);
+  }
+  const chanceLayer = (f, rank) => {
+    const l = L.gridLayer({ maxZoom: 12, opacity: 0, zIndex: 5, className: 'rainlayer' });
+    l.createTile = (p, done) => {
+      const c = document.createElement('canvas'); c.width = c.height = 1;
+      queue(rank, () => { if (!c.isConnected) return; c.width = c.height = 256 * Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1))); drawChance(c, f, p); }).then(() => done(null, c), (e) => done(e, c));
+      return c;
+    };
+    return l;
+  };
+
+  SD.radarColours = { BOM, toBom, _fields: fields, _shrink: shrink, _motion: motionOf, _forecast: forecastField, chance: chanceColour };
   SD.radarView = function ({ map: el, label, line, play }) {
     if (!window.L) { el.innerHTML = '<div class="radar-missing">Radar map library failed to load</div>'; return { show() {}, hide() {}, zoom() {} }; }
     const c = SD.config.beach;
@@ -178,38 +226,61 @@
       dragging: !L.Browser.mobile, minZoom: 6, maxZoom: 11 }).setView([c.lat, c.lon], 8);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12, detectRetina: true, attribution: 'Tiles © Esri · Radar © RainViewer' }).addTo(map);
     L.circleMarker([c.lat, c.lon], { radius: 7, weight: 3, color: '#fff', fillColor: '#111', fillOpacity: 1 }).addTo(map);
+    const ring = L.circle([c.lat, c.lon], { radius: CHANCE_KM * 1000, fill: false, color: '#333', weight: 1.5, opacity: 0.6, dashArray: '4 6', interactive: false });
     const layers = new Map(); // key -> layer
+    let chance = null, asked = null; // { base, fields } from STOMPS (fields: null = it failed, use the moved picture), and the picture it is working on
     let frames = [], pos = 0, hold = 0, timer = null, visible = false, playing = true;
 
     // How many steps until this frame is shown.
     const rank = (key) => () => { const i = frames.findIndex((f) => f.key === key); return i < 0 ? 99 : (i - pos + frames.length) % frames.length; };
 
+    // Ask STOMPS about the newest picture. Until the answer is in, the map keeps what it had.
     function build() {
-      const r = SD.state.radar && SD.state.radar.data, next = [];
-      if (r && r.frames.length) {
-        const last = r.frames[r.frames.length - 1].time;
+      const r = SD.state.radar && SD.state.radar.data;
+      if (!r || !r.frames.length) return lay([]);
+      const base = r.host + r.frames[r.frames.length - 1].path;
+      if (chance && chance.base === base) return lay(r.frames, r.host, base);
+      if (!frames.length) lay(r.frames, r.host, null);
+      if (asked === base) return;
+      asked = base;
+      const limit = new Promise((_, no) => setTimeout(() => no(new Error('took over 2 minutes')), 120e3)); // a phone with a bad connection shouldn't be left with an old map
+      Promise.race([stomps(r.host, r.frames), limit]).catch((e) => { console.warn('STOMPS, using the moved radar picture instead:', e && e.message || e); return null; }).then((fields) => {
+        if (asked !== base) return; // a newer picture came in meanwhile
+        asked = null; chance = { base, fields };
+        if (visible) build();
+      });
+    }
+    // Put the pictures, and the forecast made from "base", on the map. base null: the forecast is still being worked out.
+    function lay(past, host, base) {
+      const next = [];
+      if (past.length) {
+        const last = past[past.length - 1].time;
         // The newest radar picture is "now" (normally 5-15 min old). If the radar has stalled, say how old it really is.
         const late = Date.now() - last * 1000 > 25 * 60e3 ? Math.round((Date.now() - last * 1000) / 600e3) * 10 : 0;
-        r.frames.forEach((f) => next.push({ key: f.path, min: Math.round((f.time - last) / 600) * 10 - late, make: () => radarLayer((...a) => field(r.host + f.path, ...a), rank(f.path)) }));
-        const base = r.host + r.frames[r.frames.length - 1].path;
-        let motion = null; // measured once per new picture; if that fails, the rain is shown staying put
-        const moving = () => motion || (motion = motionOf(r.frames.map((f) => r.host + f.path)).catch((e) => { console.warn('rain motion', e); return null; }));
-        for (let m = STEP + late; m <= Math.min(AHEAD + late, 180); m += STEP) next.push({ key: base + '+' + m, min: m - late, forecast: true, make: () => { const go = moving(); return radarLayer((...a) => forecastField(base, go, m / 10, ...a), rank(base + '+' + m)); } });
+        past.forEach((f) => next.push({ key: f.path, min: Math.round((f.time - last) / 600) * 10 - late, make: () => radarLayer((...a) => field(host + f.path, ...a), rank(f.path)) }));
+        if (base && chance.fields) chance.fields.forEach((f, i) => { const m = (i + 1) * STEP, key = base + '~' + m; if (m > late) next.push({ key, min: m - late, forecast: true, chance: true, make: () => chanceLayer(f, rank(key)) }); });
+        else if (base) {
+          let motion = null; // measured once per new picture; if that fails, the rain is shown staying put
+          const moving = () => motion || (motion = motionOf(past.map((f) => host + f.path)).catch((e) => { console.warn('rain motion', e); return null; }));
+          for (let m = STEP + late; m <= Math.min(AHEAD + late, 180); m += STEP) next.push({ key: base + '+' + m, min: m - late, forecast: true, make: () => { const go = moving(); return radarLayer((...a) => forecastField(base, go, m / 10, ...a), rank(base + '+' + m)); } });
+        }
       }
       const keep = new Set(next.map((f) => f.key)), was = frames[pos] && frames[pos].min;
       for (const [k, l] of layers) if (!keep.has(k)) { map.removeLayer(l); layers.delete(k); }
       next.forEach((f) => { if (!layers.has(f.key)) { const l = f.make(); l.addTo(map); layers.set(f.key, l); } });
       frames = next;
-      line.innerHTML = frames.map((f, i) => `<button data-i="${i}" class="${f.forecast ? 'fc' : ''} ${f.min % 30 ? 'minor' : ''}" aria-label="${rel(f.min)} minutes">${f.min % 30 ? '' : rel(f.min)}</button>`).join('');
+      line.innerHTML = frames.map((f, i) => `<button data-i="${i}" class="${f.forecast ? 'fc' : ''} ${f.min % 30 ? 'minor' : ''}" aria-label="${rel(f.min)} minutes">${f.min % 30 ? '' : rel(f.min)}</button>`).join('') + (past.length && !base ? Array.from({ length: AHEAD / STEP }, (_, i) => `<button disabled class="fc wait ${(i + 1) % 3 ? 'minor' : ''}">${(i + 1) % 3 ? '' : rel((i + 1) * STEP)}</button>`).join('') : '');
       const same = frames.findIndex((f) => f.min === was);
       display(same >= 0 ? same : Math.max(0, frames.findIndex((f) => f.min === 0)));
     }
     function display(i) {
       if (!frames.length) { label.textContent = 'Waiting for radar'; return; }
       pos = (i + frames.length) % frames.length;
-      frames.forEach((f, k) => layers.get(f.key).setOpacity(k === pos ? (f.forecast ? 0.8 - 0.3 * (f.min / AHEAD) : 0.8) : 0));
+      frames.forEach((f, k) => layers.get(f.key).setOpacity(k === pos ? (f.chance ? 1 : f.forecast ? 0.8 - 0.3 * (f.min / AHEAD) : 0.8) : 0));
       const f = frames[pos];
-      label.textContent = rel(f.min) + (f.min ? ' min' : '') + (f.forecast ? ' · forecast' : '');
+      label.textContent = rel(f.min) + (f.min ? ' min' : '') + (f.chance ? ' · chance of rain' : f.forecast ? ' · forecast' : '');
+      if (f.chance) ring.addTo(map); else ring.remove();
+      el.parentNode.classList.toggle('chance', !!f.chance);
       [...line.children].forEach((b, k) => b.classList.toggle('on', k === pos));
     }
     function step() {
@@ -242,6 +313,7 @@
       hide() { visible = false; clearInterval(timer); },
       zoom(d) { map.setZoom(map.getZoom() + d); },
       frames: () => frames.map((f) => f.min),
+      method: () => (chance ? (chance.fields ? 'stomps' : 'moved') : null),
     };
   };
 })();

@@ -63,7 +63,12 @@
       }
       u.push(dx); v.push(dy);
     }
-    return { u, v, all, at(x, y) { // blended between the nodes; x, y in 0..n
+    return revive({ u, v, all, n });
+  }
+  // Gives a measured motion (plain numbers, so it can be sent to a worker) its look-up.
+  function revive({ u, v, all, n }) {
+    const size = n / (NODES - 1);
+    return { u, v, all, n, at(x, y) { // blended between the nodes; x, y in 0..n
       const gx = Math.max(0, Math.min(NODES - 1.0001, x / size)), gy = Math.max(0, Math.min(NODES - 1.0001, y / size)), i = gx | 0, j = gy | 0, fx = gx - i, fy = gy - j, k = j * NODES + i;
       const mix = (a) => (a[k] * (1 - fx) + a[k + 1] * fx) * (1 - fy) + (a[k + NODES] * (1 - fx) + a[k + NODES + 1] * fx) * fy;
       return [mix(u), mix(v)];
@@ -75,6 +80,6 @@
     for (let i = 0; i < parts; i++) { const [dx, dy] = m.at(x, y); x -= dx * h; y -= dy * h; }
     return [x, y];
   }
-  const api = { motion, origin };
+  const api = { motion, origin, revive };
   if (typeof module !== 'undefined') module.exports = api; else (root.SD = root.SD || {}).nowcast = api;
-})(this);
+})(typeof self !== 'undefined' ? self : this);
