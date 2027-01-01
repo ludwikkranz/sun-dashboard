@@ -1,0 +1,4 @@
+numpy==2.6.0
+scipy==1.18.1
+opencv-python-headless==5.1.0.95
+pysteps==1.21.6

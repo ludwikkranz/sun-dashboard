@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   const N = 160, NODES = 20, STEPS = 12, DRY = -10, R = 6371, RAD = Math.PI / 180;
-  const VERSION = 1; // raise this when the .wasm or .bin files change: browsers keep them without asking again
+  const VERSION = 1; // raise this when the .wasm or .bin files change: browsers keep them without asking again, and the forecast log files scores under it
   const worker = typeof importScripts === 'function', node = typeof module !== 'undefined';
   const nowcast = node ? require('./nowcast.js') : null;
 
@@ -109,7 +109,7 @@
     const go = engine(async (f) => { const r = await fetch(f + '?v=' + VERSION, { cache: 'force-cache' }); if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); });
     go.catch(() => {});
     root.onmessage = async ({ data }) => { try { const t = performance.now(), out = (await go)(data, moving(root.SD.nowcast)); root.postMessage({ out, ms: Math.round(performance.now() - t) }, out.map((a) => a.buffer)); } catch (e) { root.postMessage({ error: String(e && e.message || e) }); } };
-  } else if (node) module.exports = { engine, inputs, places, run: null, moving: () => moving(nowcast), N };
+  } else if (node) module.exports = { VERSION, engine, inputs, places, run: null, moving: () => moving(nowcast), N };
   else {
     const here = document.currentScript ? document.currentScript.src : 'js/stomps.js';
     // One worker per forecast: it is closed afterwards, which gives the phone its memory back and leaves nothing to get stuck.

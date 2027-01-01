@@ -16,7 +16,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['research/logger/*.js', '.github/workflows/forecast-log.yml', 'js/radar.js', 'js/nowcast.js']
+    paths: ['research/logger/*.js', 'research/logger/maps.py', '.github/workflows/forecast-log.yml', 'js/radar.js', 'js/nowcast.js', 'js/stomps*']
 permissions:
   contents: write
   actions: write
@@ -44,8 +44,24 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ] || [ $age -gt 2700 ]; then echo yes=1 >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v5
         if: steps.due.outputs.yes
-      - run: node research/logger/log.js out
+      - run: node research/logger/log.js out work
         if: steps.due.outputs.yes
+      # STEPS and the map scores. If any of this fails, the file is saved without them.
+      - uses: actions/setup-python@v6
+        if: steps.due.outputs.yes
+        continue-on-error: true
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: research/logger/requirements.txt }
+      - uses: actions/cache@v4
+        if: steps.due.outputs.yes
+        continue-on-error: true
+        with: { path: keep, key: 'forecasts-${{ github.run_id }}', restore-keys: forecasts- } # forecasts waiting to be scored
+      - name: Add STEPS and the map scores
+        if: steps.due.outputs.yes
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          pip install -q -r research/logger/requirements.txt
+          python research/logger/maps.py out work keep
       - name: Save to this month's release
         if: steps.due.outputs.yes
         run: |

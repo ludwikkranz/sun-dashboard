@@ -218,7 +218,7 @@
     return l;
   };
 
-  SD.radarColours = { BOM, toBom, _fields: fields, _shrink: shrink, _motion: motionOf, _forecast: forecastField, chance: chanceColour };
+  SD.radarColours = { BOM, toBom, _fields: fields, _shrink: shrink, _motion: motionOf, _forecast: forecastField, _stomps: stomps, chance: chanceColour };
   SD.radarView = function ({ map: el, label, line, play }) {
     if (!window.L) { el.innerHTML = '<div class="radar-missing">Radar map library failed to load</div>'; return { show() {}, hide() {}, zoom() {} }; }
     const c = SD.config.beach;
