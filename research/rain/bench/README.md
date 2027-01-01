@@ -32,6 +32,15 @@ The owner calls the final mix **STOMPS**. Five test storms replayed on a map, ST
 
 **The catch with STEPS.** With 24 possible outcomes its chances are a bit grainy, which costs it about 4% in error. The standard correction takes that off (`s/fair.py`). I also ran STEPS with 96 outcomes on 20 random test storms (`s/steps96.py`). Its error fell by 1%, where the formula expects about 3%, but 20 storms are too few to tell those apart. The true lead over a large STEPS is probably 8 to 10%. So the bar was cleared by the rules we set, and would be missed against the strongest possible STEPS. Worth settling which one counts before opening 2026.
 
+## Why it beats STEPS
+Tested for the owner's lesson on 1 Jan 2027, with `s/whydiff.py` and `s/hide.py`.
+
+- **The recent past carries the lead.** On 60 test storms one net (`netAll`, one view) had 11.0% less error than STEPS. Told that nothing had changed in 50 minutes, it fell to -0.3% (-2.5 to 2.0). With time and season swapped: 10.6%. With the wind hidden: 9.1%. The net wasn't retrained, so this overstates how much each input matters.
+- **It sorts wet from dry better.** STEPS's percentages are already well tuned: that part is 0.3 of its 42.5 error. At 60 minutes, 14% of the rain fell where STEPS said under 5%, against 8% for STOMPS.
+- **It foresees growth and decay of the wet area better.** In the 206 test storms with over 3% wet, STEPS missed the change after an hour by 2.4 points and STOMPS by 1.7. STEPS matches every outcome to the rain amounts it started with, so it can't forecast growth.
+- It still had 11% less error in storms whose rain area held steady, so growth of the total isn't the whole story.
+- pysteps 2 changed its interface, so these scripts need `"pysteps<2"`.
+
 ## On the dashboard
 Live since 1 Jan 2027, approved by the owner. The page runs the two big nets averaged, without the trees: on the storms set aside for choosing, that scored the same as the full mix (36.19 against 36.13). It measures the rain's motion with the page's own `js/nowcast.js`, and uses one view of each net instead of eight.
 
@@ -133,7 +142,7 @@ Method: carry the rain forward 30 minutes by motion alone, then compare with wha
 4. Ideas for more: a bigger net, several nets with different random starts, nearby radars for rain that starts outside the picture.
 
 ## Running it
-`s/nci.py` fetches only the lowest beam out of each daily zip, about 0.2 to 2.5 MB a scan instead of up to 16. From this folder, with Python 3.12 (`numpy scipy h5py lightgbm torch pysteps opencv-python-headless scikit-learn matplotlib pillow`) and Node, make the folders in `.gitignore`, then run:
+`s/nci.py` fetches only the lowest beam out of each daily zip, about 0.2 to 2.5 MB a scan instead of up to 16. From this folder, with Python 3.12 (`numpy scipy h5py lightgbm torch "pysteps<2" opencv-python-headless scikit-learn matplotlib pillow`) and Node, make the folders in `.gitignore`, then run:
 
 `lists.py 2012 ... 2026`, `events.py`, `get.py <set> 5`, `terrain.py`, `clutter.py`, `feat.py 4`, `base.py 4 tune`, `train.py full,nogeo,phys 20,35`, `evalu.py 4 tune`, `cprep.py 4 tune,train`, `cnn.py 45 cnn2 aug`, `evalc.py tune cnn2 aug`, `table.py tune sc2`. Terrain: `grow.py 4`, `growan.py`. Bureau: `access.py`, `bureau.py 2`.
 
