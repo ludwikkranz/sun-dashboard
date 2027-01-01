@@ -2,6 +2,8 @@
 
 **Where it stands:** trained on 1,541 storms, our best mix has 11% less error than STEPS on 415 storms it never saw, which clears the 10% bar as written. Part of that lead is STEPS running with only 24 possible outcomes. Against an idealised STEPS with unlimited outcomes the lead is 8%. Against the Bureau's Sydney weather model it has 57% less error in the first hour and 31% less in the second. The 2026 storms are still sealed. Nothing here is on the dashboard.
 
+The owner calls the final mix **STOMPS**. Five test storms replayed on a map, STOMPS against STEPS against the radar, one of them a clear loss: [examples](https://ludwikkranz.github.io/sun-dashboard/research/rain/examples/). Made by `s/ex1.py` and `s/ex2.py`. STOMPS has less error on 399 of the 415 test storms; the 16 losses are mostly nearly dry days.
+
 ![Results](results-all.png)
 
 ## Results on all the rainy days

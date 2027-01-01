@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>STOMPS vs STEPS on real Sydney storms</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  /* Looks follow the radar section of ../../../c.html */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; color: #fff; font: 16px/1.4 system-ui, sans-serif; }
+  main { max-width: 1500px; margin: 0 auto; padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 1.25rem; margin: 0 2px 8px; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 3px solid #5aaaff; outline-offset: 1px; }
+  .storms { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+  .storms button { flex: 1 0 auto; text-align: left; border: 0; border-radius: 10px; background: #1b1f23; padding: 6px 11px; min-height: 48px; line-height: 1.25; }
+  .storms b { display: block; font-size: 0.95rem; } .storms span { font-size: 0.82rem; color: #b9c0c6; }
+  .storms button.on { background: #fff; color: #000; } .storms .on span { color: #444; }
+  .maps { display: grid; gap: 0 6px; grid-template-columns: 1fr 1fr; }
+  .box { position: relative; border-radius: 10px; overflow: hidden; background: #d4dadc; aspect-ratio: 1; }
+  .box.real { aspect-ratio: auto; height: min(62vw, 34vh); }
+  .box .map { position: absolute; inset: 0; background: #d4dadc; }
+  .leaflet-container img.leaflet-tile { mix-blend-mode: normal; } /* Leaflet's blending draws white seams at in-between zooms */
+  .leaflet-control-attribution { font-size: 9px !important; }
+  .tag { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; padding: 5px 4px 3px; line-height: 1.25; }
+  .tag b { font-size: 1.02rem; } .tag span { font-size: 0.86rem; color: #d5dade; }
+  .wide { grid-column: 1 / -1; }
+  .frame { position: absolute; z-index: 500; right: 6px; top: 6px; background: rgba(0,0,0,0.72); border-radius: 8px; padding: 3px 10px; font-weight: 700; font-size: 1.25rem; pointer-events: none; }
+  .ctl { display: flex; gap: 6px; margin: 6px 0; }
+  .play { width: 48px; border: 0; border-radius: 10px; background: #1b1f23; display: grid; place-items: center; padding: 0; flex: none; }
+  .play svg { width: 24px; fill: currentColor; } .play .b, .play.playing .a { display: none; } .play.playing .b { display: block; }
+  .line { flex: 1; display: flex; gap: 2px; background: #1b1f23; border-radius: 10px; padding: 5px; }
+  .line button { flex: 1; min-width: 0; color: #fff; border: 0; background: rgba(255,255,255,0.16); border-radius: 5px; min-height: 40px; padding: 0; font-size: 0.74rem; font-weight: 650; white-space: nowrap; }
+  .line button.big { flex: 2.6; }
+  .line button.fc { background: rgba(90,170,255,0.3); } .line button.on { background: #fff; color: #000; }
+  .keys { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: #d5dade; margin: 8px 2px; align-items: center; }
+  .keys div { display: flex; align-items: center; gap: 7px; } .ramp { display: flex; } .ramp i { width: 11px; height: 11px; }
+  .ol { width: 22px; height: 12px; border: 2px solid #ff5a1f; border-radius: 6px; }
+  .verdict { background: #14171a; border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
+  .verdict h2 { margin: 0 0 4px; font-size: 1.2rem; } .verdict p { margin: 0; color: #d5dade; }
+  details { color: #c3c9ce; font-size: 0.92rem; margin: 10px 2px; } summary { cursor: pointer; padding: 6px 0; } details p { margin: 4px 0 8px; }
+  a { color: #7dbbff; }
+  @media (min-width: 800px) { .maps { grid-template-columns: repeat(3, 1fr); } .wide { grid-column: auto; } .box.real { height: auto; aspect-ratio: 1; } .box { max-height: 66vh; width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>STOMPS vs STEPS on real storms</h1>
+  <div class="storms" id="storms"></div>
+  <div class="maps">
+    <div class="wide"><div class="tag"><b>Radar: what really fell</b><span id="t0"></span></div><div class="box real"><div class="map" id="m0"></div><div class="frame" id="frame"></div></div></div>
+    <div><div class="tag"><b>STOMPS</b><span id="t1"></span></div><div class="box"><div class="map" id="m1"></div></div></div>
+    <div><div class="tag"><b>STEPS</b><span id="t2"></span></div><div class="box"><div class="map" id="m2"></div></div></div>
+  </div>
+  <div class="ctl"><button class="play" id="play"><svg class="a" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><svg class="b" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><div class="line" id="line"></div></div>
+  <div class="keys">
+    <div>Radar: light <span class="ramp" id="k0"></span> heavy</div>
+    <div>Chance of rain: 10% <span class="ramp" id="k1"></span> 100%</div>
+    <div><span class="ol"></span> where it really rained</div>
+  </div>
+  <div class="verdict"><h2 id="vh"></h2><p id="vp"></p></div>
+  <details open><summary>How to read this</summary>
+    <p>Up to "Now", all three maps show the same radar. After that, the two forecasts are on their own, and the orange line is the answer they couldn't see. Good: dark blue where it rained, pale where it didn't. On very wet days the small orange loops are dry gaps.</p>
+    <p>"Error" is the score from the benchmark: the gap between the chance given and what happened, averaged over 30 to 90 minutes ahead. Rain means 0.6 mm an hour or more. The dot is Maroubra.</p>
+  </details>
+  <details><summary>How these storms were picked</summary>
+    <p>None of them was used to train STOMPS. In the 415 test storms there are 43 moments when Sydney was mostly dry and rain then covered over half of it within two hours. STOMPS beat STEPS in all 43, by 2% to 26%. Shown here: its best, a big-name storm, a middling one and its narrowest win.</p>
+    <p>So the loss had to come from elsewhere. STOMPS lost on 16 of the 415 storms, mostly nearly dry days with little to forecast. The one shown is its worst moment on the only properly wet day among them.</p>
+    <p>STEPS is the open version of the Bureau's method, run with 24 possible outcomes, not the Bureau's own system. Radar: Bureau of Meteorology, Terrey Hills, from the National Computational Infrastructure archive. <a href="https://github.com/ludwikkranz/sun-dashboard/blob/main/research/rain/bench/README.md">Full benchmark</a></p>
+  </details>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id), BEACH = [-33.95, 151.257], RADAR = [-33.7008, 151.209], W = 640;
+  // Same colours as the dashboard (js/radar.js): [mm/h from, colour]
+  const BOM = [[0.2, 0xf5f5ff], [0.5, 0xb4b4ff], [1.5, 0x7878ff], [2.5, 0x1414ff], [4, 0x00d8c3], [6, 0x009690], [10, 0x006666], [15, 0xffff00], [20, 0xffc800], [35, 0xff9600], [50, 0xff6400], [80, 0xff0000], [120, 0xc80000], [200, 0x780000], [360, 0x280000]];
+  const BLUE = [[0.05, 0xcde2fb, 0], [0.12, 0xb7d3f6, 190], [0.3, 0x86b6ef, 215], [0.5, 0x3987e5, 225], [0.7, 0x1c5cab, 235], [1, 0x0a2547, 240]];
+  const rgba = (c, a) => ((a << 24) | ((c & 255) << 16) | (c & 0xff00) | (c >> 16)) >>> 0;
+  const rainLut = new Uint32Array(256), blueLut = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const dbz = i / 4; BOM.forEach(([mm, c]) => { if (dbz >= 10 * Math.log10(200 * Math.pow(mm, 1.6))) rainLut[i] = rgba(c, 215); });
+    const p = Math.min(1, i / 250), k = BLUE.findIndex((b) => b[0] >= p);
+    if (k > 0) { const a = BLUE[k - 1], b = BLUE[k], t = (p - a[0]) / (b[0] - a[0]), m = (s) => Math.round(((a[1] >> s) & 255) * (1 - t) + ((b[1] >> s) & 255) * t); blueLut[i] = rgba((m(16) << 16) | (m(8) << 8) | m(0), Math.round(a[2] * (1 - t) + b[2] * t)); }
+  }
+  $('k0').innerHTML = BOM.slice(0, 13).map(([, c]) => `<i style="background:#${c.toString(16).padStart(6, '0')}"></i>`).join('');
+  $('k1').innerHTML = [0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 1].map((p) => { const v = blueLut[Math.round(p * 250)]; return `<i style="background:rgb(${v & 255},${(v >> 8) & 255},${(v >> 16) & 255})"></i>`; }).join('');
+
+  const TEXT = {
+    20200329: ['Best win', 'STEPS paints the whole west as near certain, dry gaps included. STOMPS is less sure there, and right to be. It also gives some chance to the showers pushing out to sea, which STEPS mostly misses.'], 20160604: ['East coast low', "The June 2016 storm that tore up Collaroy's beachfront. STOMPS keeps saying it will stay wet, and it does. STEPS loses confidence after an hour. Both are late calling the rain at Maroubra."], 20251213: ['Typical win', 'Patchy rain, so nobody looks clever. STOMPS keeps the dry north dry. STEPS speckles rain all over it.'], 20160508: ['Nearly a tie', 'Both leave the rain too far north while it really settles in the south. STOMPS scrapes home, which is about all you can say for it.'], 20171026: ['STOMPS loses', 'A strong storm that raced north-east and broke up. STOMPS kept insisting on 90% over places that had already dried out. STEPS was less sure, so it paid less for being wrong.'],
+  };
+  let D;
+  try { D = await (await fetch('storms.json')).json(); } catch (e) { $('vh').textContent = "Couldn't load the storms. Check your connection and reload."; return; }
+  const B = D.bounds, bounds = [[B[0], B[1]], [B[2], B[3]]], mer = (a) => Math.asinh(Math.tan(a * Math.PI / 180));
+  const cx = (RADAR[1] - B[1]) / (B[3] - B[1]) * W, cy = (mer(B[2]) - mer(RADAR[0])) / (mer(B[2]) - mer(B[0])) * W;
+  const kx = 180 / Math.PI / 6371 / Math.cos(RADAR[0] * Math.PI / 180) / (B[3] - B[1]) * W, ky = 1 / 6371 / Math.cos(RADAR[0] * Math.PI / 180) / (mer(B[2]) - mer(B[0])) * W;
+
+  const canv = (n) => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
+  const ring = Array.from({ length: 73 }, (_, i) => { const a = i * Math.PI / 36; return [RADAR[0] + 100 / 111.19 * Math.cos(a), RADAR[1] + 100 / 111.19 / Math.cos(RADAR[0] * Math.PI / 180) * Math.sin(a)]; });
+  const views = [0, 1, 2].map((i) => {
+    const map = L.map('m' + i, { zoomControl: false, attributionControl: i === 0, fadeAnimation: false, zoomAnimation: false, scrollWheelZoom: false, dragging: !L.Browser.mobile, zoomSnap: 0, minZoom: 5, maxZoom: 11, keyboard: false });
+    if (i === 0) map.attributionControl.setPrefix(false);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 12, detectRetina: true, attribution: 'Tiles © Esri · Radar © Bureau of Meteorology' }).addTo(map);
+    const c = canv(W); map.fitBounds(L.latLngBounds(ring)); L.svgOverlay(c, bounds, { interactive: false }).addTo(map);
+    L.polyline(ring, { color: '#333', weight: 1, opacity: 0.5, dashArray: '3 4', interactive: false }).addTo(map);
+    L.circleMarker(BEACH, { radius: 5, weight: 2, color: '#fff', fillColor: '#111', fillOpacity: 1, interactive: false }).addTo(map);
+    return { map, c, g: c.getContext('2d') };
+  });
+  let syncing = false;
+  views.forEach((v) => v.map.on('move', () => { if (syncing) return; syncing = true; views.forEach((o) => { if (o !== v) o.map.setView(v.map.getCenter(), v === views[0] || o === views[0] ? o.map.getZoom() : v.map.getZoom(), { animate: false }); }); syncing = false; }));
+  const fit = () => { syncing = true; views.forEach((v) => { v.map.invalidateSize(); v.map.fitBounds(L.latLngBounds(ring), { animate: false, padding: [2, 2] }); }); syncing = false; };
+  fit(); window.addEventListener('resize', fit);
+
+  const sheets = new Map();
+  const sheet = (src) => { if (!sheets.has(src)) { const p = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); p.catch(() => sheets.delete(src)); sheets.set(src, p); } return sheets.get(src); };
+  const small = canv(160), big = canv(W), bg = big.getContext('2d', { willReadFrequently: true }), sg = small.getContext('2d');
+  [bg, sg].forEach((g) => { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; });
+  const values = (img, n, k, soft) => { // frame k of a strip of n x n pictures, enlarged
+    if (soft) { sg.drawImage(img, 0, k * n, n, n, 0, 0, 160, 160); bg.drawImage(small, 0, 0, W, W); } else bg.drawImage(img, 0, k * n, n, n, 0, 0, W, W);
+    return bg.getImageData(0, 0, W, W).data;
+  };
+  function paint(v, d, lut, km, real) {
+    const im = v.g.createImageData(W, W), px = new Uint32Array(im.data.buffer);
+    for (let i = 0, j = 0; i < px.length; i++, j += 4) px[i] = lut[d[j]];
+    if (real) { const on = (i) => real[i * 4] >= 80, T = 2; for (let y = T; y < W - T; y++) for (let x = T; x < W - T; x++) { const i = y * W + x; if (on(i) && !(on(i - T) && on(i + T) && on(i - T * W) && on(i + T * W))) px[i] = 0xff1f5aff; } }
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (((x - cx) / kx) ** 2 + ((y - cy) / ky) ** 2 > km * km) px[y * W + x] = 0;
+    v.g.putImageData(im, 0, 0);
+  }
+  const N = 18, NOW = 5, rel = (k) => { const m = (k - NOW) * 10; return m === 0 ? 'Now' : (m < 0 ? '−' : '+') + Math.abs(m); };
+  let storm = null, imgs = null, pos = NOW, playing = true, hold = 0, ticket = 0;
+  const mean = (a) => a.slice(2, 9).reduce((x, y) => x + y) / 7;
+  function display(k) {
+    pos = (k + N) % N; if (!imgs) return;
+    const fc = pos > NOW, r = values(imgs[0], 320, pos, false);
+    paint(views[0], r, rainLut, 150);
+    if (fc) { const o = values(imgs[0], 320, pos, true); [1, 2].forEach((i) => paint(views[i], values(imgs[i], 160, pos - NOW - 1, false), blueLut, 100, o)); } else [1, 2].forEach((i) => paint(views[i], r, rainLut, 100));
+    $('frame').textContent = rel(pos) + (pos === NOW ? '' : ' min');
+    $('t0').textContent = 'Maroubra: ' + (storm.here.real[pos] ? 'raining' : 'dry');
+    [['t1', 'stomps'], ['t2', 'steps']].forEach(([e, m]) => { $(e).textContent = fc ? 'Maroubra: ' + storm.here[m][pos - NOW - 1] + '%' : 'same radar'; });
+    [...$('line').children].forEach((b, i) => b.classList.toggle('on', i === pos));
+  }
+  async function open(s) {
+    const t = ++ticket; storm = s; imgs = null;
+    [...$('storms').children].forEach((b) => b.classList.toggle('on', b.dataset.id === s.id));
+    const d = Math.round(100 * (1 - mean(s.err.stomps) / mean(s.err.steps)));
+    $('vh').textContent = `${s.when}: STOMPS had ${Math.abs(d)}% ${d >= 0 ? 'less' : 'more'} error than STEPS`; $('vp').textContent = TEXT[s.id][1];
+    try { const got = await Promise.all(['radar', 'stomps', 'steps'].map((m) => sheet(`${s.id}-${m}.png`))); if (t !== ticket) return; imgs = got; hold = 0; display(playing ? 0 : pos); } catch (e) { if (t === ticket) $('vp').textContent = "The maps didn't load. Tap the storm to try again."; }
+  }
+  const setPlaying = (p) => { playing = p; hold = 0; $('play').classList.toggle('playing', p); $('play').setAttribute('aria-label', p ? 'Pause' : 'Play'); };
+  $('line').innerHTML = Array.from({ length: N }, (_, k) => { const big = (k - NOW) % 3 === 0; return `<button class="${k > NOW ? 'fc' : ''} ${big ? 'big' : ''}" aria-label="${rel(k)} minutes">${big ? rel(k) : ''}</button>`; }).join('');
+  $('line').onclick = (e) => { const b = e.target.closest('button'); if (b) { setPlaying(false); display([...$('line').children].indexOf(b)); } };
+  $('play').onclick = () => setPlaying(!playing);
+  $('storms').innerHTML = D.storms.map((s) => `<button data-id="${s.id}"><b>${TEXT[s.id][0]}</b><span>${s.when.split(',')[0]}</span></button>`).join('');
+  $('storms').onclick = (e) => { const b = e.target.closest('button'); if (b) { setPlaying(true); open(D.storms.find((s) => s.id === b.dataset.id)); } };
+  setPlaying(true);
+  const at = location.hash.slice(1); open(D.storms.find((s) => s.id === at) || D.storms[0]);
+  setInterval(() => { if (!playing || !imgs || document.hidden) return; if (pos === N - 1 && hold++ < 3) return; hold = 0; display(pos + 1); }, 600);
+  window.STOMPS = { display: (k) => { setPlaying(false); display(k); } };
+})();
+</script>
+</body>
+</html>
