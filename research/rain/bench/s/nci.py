@@ -82,7 +82,7 @@ def pairs(S):   # DBZH is followed 3 fields later by TH, the same picture before
     return out
 def mid(u,m,st):   # Oct 2020 to Dec 2023: the two lowest sweeps are equally long. The lowest comes second, so take the last pair
     lo,cs,us,hl=m;a=lo+hl
-    for x,y in ([st['w']] if 'w' in st else [])+[(.42,.82),(.30,.66),(.40,.95)]:
+    for x,y in ([st['w']] if 'w' in st else [])+[(.42,.82),(.47,.86),(.40,.95)]:
         buf,_=rng(u,a+int(cs*x),min(a+int(cs*y),a+cs)-1);raw=resync(buf)
         if raw is None: continue
         S=streams(raw);p=pairs(S)

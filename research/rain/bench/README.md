@@ -1,4 +1,49 @@
-# Rain benchmark for Sydney: rules and first results (30 Dec 2026)
+# Rain benchmark for Sydney: rules and results (updated 1 Jan 2027)
+
+**Where it stands:** trained on 1,541 storms, our best mix has 11% less error than STEPS on 415 storms it never saw, which clears the 10% bar as written. Part of that lead is STEPS running with only 24 possible outcomes. Against an idealised STEPS with unlimited outcomes the lead is 8%. Against the Bureau's Sydney weather model it has 57% less error in the first hour and 31% less in the second. The 2026 storms are still sealed. Nothing here is on the dashboard.
+
+![Results](results-all.png)
+
+## Results on all the rainy days
+2,588 storms from 2012 to 2026 are downloaded. Outside the Bureau years and 2026, whole wet spells were dealt at random: about 80% to training (6% of all storms held back to decide when to stop and how to mix) and 20% to testing. No wet spell is on both sides. The final mix was chosen on the held-back storms, then everything was scored on the test storms once.
+
+| Forecast | Rain score against STEPS (95% range) | Against STEPS with unlimited outcomes | Heavy rain score |
+|---|---|---|---|
+| Rain stays put | -97 | | -94 |
+| Dashboard's present method | -60 (-63 to -58) | | -61 |
+| Motion, with a chance that spreads out | -5 (-6 to -3) | -9 | 0 |
+| STEPS, 24 outcomes | 0 | -4 | 0 |
+| Trees, 250 storms | +6 (5 to 7) | | +6 |
+| Trees, 1,541 storms, no ground features | +8 (7 to 9) | | +7 |
+| Trees, 1,541 storms | +8 (7 to 9) | +5 | +7 |
+| Neural net, 250 storms | +4 (3 to 6) | | +4 |
+| Neural net, 1,541 storms, no turned copies | +10 (10 to 11) | +7 | +9 |
+| Neural net, 1,541 storms, turned copies | +11 (10 to 11) | +7 | +10 |
+| **Final mix: both big nets and the trees** | **+11.3 (10.6 to 12.0)** | **+7.9 (7.2 to 8.7)** | **+10.6 (9 to 13)** |
+
+- **More storms is what worked.** The same net went from 4 to 11 when it saw 1,541 storms instead of 250. The trees gained much less.
+- **Mixing adds little now:** under 1 point over the best single net. One net alone would be the sensible thing to run.
+- **Ground features still add nothing** (0.0%, -0.3 to 0.4, head to head).
+- **The timid chances are fixed.** When the mix says 59% at 60 minutes, it rains 55% of the time; the plain average of the three models says 59% and gets 59%.
+- It beats STEPS in every test year, by 6% (2023, only 4 storms) to 14%. Against the dashboard's present method the error is 45% lower.
+- Ranges come from redrawing whole wet spells. Full table: `results-all.txt`.
+
+**The catch with STEPS.** With 24 possible outcomes its chances are a bit grainy, which costs it about 4% in error. The standard correction takes that off (`s/fair.py`). I also ran STEPS with 96 outcomes on 20 random test storms (`s/steps96.py`). Its error fell by 1%, where the formula expects about 3%, but 20 storms are too few to tell those apart. The true lead over a large STEPS is probably 8 to 10%. So the bar was cleared by the rules we set, and would be missed against the strongest possible STEPS. Worth settling which one counts before opening 2026.
+
+## Against the Bureau's weather model, all usable storms
+Chance of at least 0.2 mm in the hour, 420 storms, late Sep 2020 to Sep 2023, none used in training. Every source got the same small correction, fitted on other wet spells. Full table: `results-bureau-all.txt`.
+
+| Error x1000 | First hour | Second hour |
+|---|---|---|
+| ACCESS-C, newest run at least 5 hours old | 110 | 108 |
+| Simple radar motion | 55 | 84 |
+| STEPS | 54 | 86 |
+| **AI mix** (plain average of the three) | **48** | **75** |
+| AI mix and ACCESS-C together | 48 | 75 |
+
+- AI mix against ACCESS-C: 57% lower (54 to 59) in the first hour, 31% lower (28 to 33) in the second. Against STEPS: 11% and 12% lower.
+- Adding ACCESS-C to the AI mix helps nothing within 2 hours. The earlier hint that it helps in the second hour held only for simple radar motion.
+- Beating ACCESS-C this early is expected, because it is hours old by the time it arrives. It is **not** the Bureau's nowcast or its app, and we have no archive of those.
 
 ## The score
 **Rain score = how much of STEPS's forecast error we remove, in percent.** 0 is level with STEPS, 100 is perfect, and 10 or more counts as a win.
@@ -9,7 +54,7 @@
 - Also reported: heavy rain (35 dBZ), squares that are dry now, hit share (hits / hits, misses and false alarms), and whether "70%" comes true 70% of the time.
 - A result counts only if the 95% range, from resampling whole storms, stays above zero.
 
-## Storms
+## Storms in the first round
 Chosen by a fixed rule (`s/events.py`): any 5-hour window averaging over 1,500 km2 of echo in the radar's daily log, in an order set by a hash of the date.
 
 | Set | Storms | Years | Use |
@@ -21,7 +66,7 @@ Chosen by a fixed rule (`s/events.py`): any 5-hour window averaging over 1,500 k
 
 This replaces the earlier split (train 2009-2024), which would have overlapped the Bureau years. The 2025 set has now been used to compare several models, so its scores are slightly flattering. Only the 2026 set can settle a claim.
 
-## Results on 50 storms from 2025
+## First round: 50 storms from 2025
 | Forecast | Rain score (95% range) | Hit share at 30 / 60 / 120 min |
 |---|---|---|
 | Rain stays put | -94 | 0.33 / 0.27 / 0.23 |
@@ -40,7 +85,7 @@ This replaces the earlier split (train 2009-2024), which would have overlapped t
 
 ![Error by lead time](error-by-lead.png)
 
-## Against the Bureau's own Sydney model (`results-bureau.txt`)
+## First round against the Bureau's model (`results-bureau.txt`)
 Chance of at least 0.2 mm in the hour, 36 storms, 2021 to 2023. ACCESS-C is the newest run at least 5 hours old, our estimate of what was available. Both sources got the same small correction, fitted on other storms.
 
 | | Hour 1 | Hour 2 |
@@ -68,14 +113,16 @@ Method: carry the rain forward 30 minutes by motion alone, then compare with wha
 - The live page uses RainViewer's pictures. Nothing here has been tested on those.
 
 ## Next, in order
-1. Add a weather model (ACCESS-C style, or the 11-model blend) for 60 to 120 minutes.
-2. More training storms. Turned and mirrored copies lifted the net from +3 to +6, which suggests it is short of data. About 1,600 more days from 2012 to 2024 qualify.
-3. Newer training storms and an extra correction for the timid chances.
-4. Check on RainViewer pictures, then open the 2026 set once.
+1. Agree which STEPS counts for the 10% bar.
+2. Check the single net on RainViewer's pictures, which is what the dashboard gets.
+3. Freeze one model and open the 2026 set once.
+4. Ideas for more: a bigger net, several nets with different random starts, nearby radars for rain that starts outside the picture.
 
 ## Running it
 `s/nci.py` fetches only the lowest beam out of each daily zip, about 0.2 to 2.5 MB a scan instead of up to 16. From this folder, with Python 3.12 (`numpy scipy h5py lightgbm torch pysteps opencv-python-headless scikit-learn matplotlib pillow`) and Node, make the folders in `.gitignore`, then run:
 
 `lists.py 2012 ... 2026`, `events.py`, `get.py <set> 5`, `terrain.py`, `clutter.py`, `feat.py 4`, `base.py 4 tune`, `train.py full,nogeo,phys 20,35`, `evalu.py 4 tune`, `cprep.py 4 tune,train`, `cnn.py 45 cnn2 aug`, `evalc.py tune cnn2 aug`, `table.py tune sc2`. Terrain: `grow.py 4`, `growan.py`. Bureau: `access.py`, `bureau.py 2`.
 
-No paid computing was used: 4 processor cores, with 27 minutes of training for the net. The radar files and trained models are in the project's shared folder, `rain-benchmark/`.
+Second round (after `events.py`): `getmore.py`, `getrev.py` and `getfull.py` download, `odd.py` finds misread pictures, `split.py`, `feat.py`, `lprep.py 3 pool`, `lprep.py 3 bureau`, `base2.py 3`, `access2.py`, `bsteps.py 3`, `trees.py treesAll none`, `trees.py treesNoGround geo`, `trees.py trees250 none 250`, `lnet.py 130 netAll`, `lnet.py 45 net250 n=250`, `lnet.py 130 netNoTurn turn=0`, `eval3.py 4 fit`, `eval3.py 4 score`, `table3.py`, `fair.py`, `bureau3.py 4`. Drop the days in `odd.json` from `split.json` before training; the copy here already has them out.
+
+No paid computing was used: 4 processor cores, with 27 minutes of training for the first net and about 2 hours for each big one. The radar files and trained models are in the project's shared folder, `rain-benchmark/`.

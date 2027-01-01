@@ -27,4 +27,5 @@ def back(V,mins,step=10.):   # where the air now over each square was, mins ago 
         fx,fy=fx-u*h,fy-v*h;P.append((fx,fy))
     return fx,fy,P
 smp=lambda a,fx,fy,c=np.nan:map_coordinates(a,[fy,fx],order=1,mode='constant',cval=c)
+import cv2;cv2.setNumThreads(1)
 STARTS=(5,8,11,14,17)

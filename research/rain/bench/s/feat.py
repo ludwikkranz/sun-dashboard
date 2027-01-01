@@ -35,7 +35,7 @@ def run(f):
         np.savez(g,x=np.array(Fs),o=np.array(O),i=np.array(I));return day,'ok',round(time.time()-t,1)
     except Exception as e: return day,'FAIL',repr(e)[:150]
 if __name__=='__main__':
-    D={e[1] for e in json.load(open('events.json')) if e[0]=='train'}
+    D={e[1] for e in json.load(open(os.environ.get('EVENTS','events.json'))) if e[0] in ('train','tune')}
     with cf.ProcessPoolExecutor(int(sys.argv[1])) as ex:
-        for r in ex.map(run,[f for f in sorted(glob.glob('polar/*.npz')) if f[-12:-4] in D]):
+        for r in ex.map(run,[f for f in sorted(glob.glob('polar/2*.npz')) if f[-12:-4] in D]):
             if r: print(*r,flush=True)

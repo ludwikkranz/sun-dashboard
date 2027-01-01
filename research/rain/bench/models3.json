@@ -1,0 +1,1 @@
+{"trees": ["treesAll", "treesNoGround", "trees250"], "nets": [["netAll", 32, 8], ["net250", 32, 8], ["netNoTurn", 32, 1]], "best": ["treesAll", "netAll", "netNoTurn"]}

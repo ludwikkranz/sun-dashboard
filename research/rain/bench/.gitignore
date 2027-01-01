@@ -11,5 +11,9 @@ sc2/
 pred/
 models/
 fig/
+lg/
+bst/
+bp/
+ev/
 *.npz
 __pycache__/

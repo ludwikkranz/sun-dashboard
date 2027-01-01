@@ -1,0 +1,152 @@
+storms 415 wet spells 83
+
+rain (20 dBZ), all squares: error x1000, 30-90 min; happens 7.1% of the time
+still               83.87  below STEPS  -97.3% [-102.8, -92.1]   below corrected STEPS  -98.3% [-103.9, -93.0]
+live                68.19  below STEPS  -60.4% [-62.9, -57.8]    below corrected STEPS  -61.3% [-63.9, -58.7]
+flow                69.25  below STEPS  -62.9% [-66.2, -59.7]    below corrected STEPS  -63.7% [-67.4, -60.3]
+flow+spread         44.46  below STEPS   -4.6% [-6.2, -3.0]      below corrected STEPS   -5.1% [-7.1, -3.3]
+steps               42.51  below STEPS    0.0% [0.0, 0.0]        below corrected STEPS   -0.5% [-1.2, 0.1]
+treesAll            39.08  below STEPS    8.1% [7.2, 8.9]        below corrected STEPS    7.6% [6.6, 8.5]
+treesNoGround       39.10  below STEPS    8.0% [7.3, 8.7]        below corrected STEPS    7.5% [6.7, 8.3]
+trees250            39.88  below STEPS    6.2% [5.3, 7.1]        below corrected STEPS    5.7% [4.6, 6.7]
+netAll              37.96  below STEPS   10.7% [10.0, 11.4]      below corrected STEPS   10.2% [9.4, 11.1]
+net250              40.62  below STEPS    4.5% [3.4, 5.5]        below corrected STEPS    4.0% [2.8, 4.9]
+netNoTurn           38.13  below STEPS   10.3% [9.6, 11.1]       below corrected STEPS    9.8% [9.0, 10.7]
+average             37.68  below STEPS   11.4% [10.7, 12.0]      below corrected STEPS   10.9% [10.2, 11.7]
+stacked             37.72  below STEPS   11.3% [10.6, 12.0]      below corrected STEPS   10.8% [10.0, 11.7]
+steps, corrected    42.29  below STEPS    0.5% [-0.1, 1.2]       below corrected STEPS    0.0% [0.0, 0.0]
+
+rain (20 dBZ), squares dry now: error x1000, 30-90 min; happens 4.4% of the time
+still               44.33  below STEPS  -35.0% [-39.9, -29.5]    below corrected STEPS  -35.8% [-40.4, -30.6]
+live                51.92  below STEPS  -58.1% [-61.6, -54.8]    below corrected STEPS  -59.0% [-62.7, -55.6]
+flow                53.70  below STEPS  -63.5% [-67.9, -59.4]    below corrected STEPS  -64.5% [-69.2, -60.2]
+flow+spread         34.18  below STEPS   -4.1% [-5.9, -2.5]      below corrected STEPS   -4.7% [-6.8, -2.9]
+steps               32.84  below STEPS    0.0% [0.0, 0.0]        below corrected STEPS   -0.6% [-1.0, -0.2]
+treesAll            30.23  below STEPS    7.9% [7.1, 8.8]        below corrected STEPS    7.4% [6.4, 8.2]
+treesNoGround       30.32  below STEPS    7.7% [6.9, 8.4]        below corrected STEPS    7.1% [6.3, 7.9]
+trees250            30.76  below STEPS    6.3% [5.5, 7.1]        below corrected STEPS    5.8% [4.9, 6.6]
+netAll              29.47  below STEPS   10.3% [9.5, 11.0]       below corrected STEPS    9.7% [8.9, 10.6]
+net250              31.39  below STEPS    4.4% [3.1, 5.5]        below corrected STEPS    3.9% [2.5, 5.0]
+netNoTurn           29.53  below STEPS   10.1% [9.3, 10.8]       below corrected STEPS    9.5% [8.7, 10.3]
+average             29.23  below STEPS   11.0% [10.3, 11.7]      below corrected STEPS   10.5% [9.7, 11.2]
+stacked             29.26  below STEPS   10.9% [10.2, 11.6]      below corrected STEPS   10.4% [9.5, 11.2]
+steps, corrected    32.65  below STEPS    0.6% [0.2, 1.0]        below corrected STEPS    0.0% [0.0, 0.0]
+
+heavy rain (35 dBZ), all squares: error x1000, 30-90 min; happens 1.2% of the time
+still               19.86  below STEPS  -94.2% [-105.7, -85.6]   below corrected STEPS  -97.2% [-109.5, -88.1]
+live                16.47  below STEPS  -61.1% [-64.9, -58.1]    below corrected STEPS  -63.5% [-68.8, -59.2]
+flow                16.87  below STEPS  -65.0% [-69.4, -61.7]    below corrected STEPS  -67.5% [-73.4, -62.9]
+flow+spread         10.25  below STEPS   -0.3% [-1.6, 1.1]       below corrected STEPS   -1.8% [-3.7, -0.2]
+steps               10.23  below STEPS    0.0% [0.0, 0.0]        below corrected STEPS   -1.5% [-3.2, 0.0]
+treesAll             9.47  below STEPS    7.3% [5.7, 9.0]        below corrected STEPS    5.9% [4.1, 7.8]
+treesNoGround        9.49  below STEPS    7.2% [5.6, 8.8]        below corrected STEPS    5.8% [4.0, 7.5]
+trees250             9.64  below STEPS    5.8% [4.4, 7.5]        below corrected STEPS    4.3% [3.0, 5.6]
+netAll               9.21  below STEPS    9.9% [8.1, 12.1]       below corrected STEPS    8.6% [6.8, 10.2]
+net250               9.81  below STEPS    4.1% [2.3, 6.2]        below corrected STEPS    2.6% [1.3, 4.0]
+netNoTurn            9.26  below STEPS    9.4% [7.5, 11.9]       below corrected STEPS    8.1% [6.4, 9.8]
+average              9.17  below STEPS   10.3% [8.7, 12.2]       below corrected STEPS    8.9% [7.4, 10.4]
+stacked              9.14  below STEPS   10.6% [8.8, 12.8]       below corrected STEPS    9.2% [7.5, 10.8]
+steps, corrected    10.07  below STEPS    1.5% [-0.0, 3.1]       below corrected STEPS    0.0% [0.0, 0.0]
+
+heavy rain (35 dBZ), squares dry now: error x1000, 30-90 min; happens 0.6% of the time
+still                6.36  below STEPS   -5.5% [-7.6, -3.1]      below corrected STEPS   -6.6% [-8.1, -4.8]
+live                 9.43  below STEPS  -56.3% [-61.1, -52.2]    below corrected STEPS  -58.0% [-63.7, -53.3]
+flow                 9.87  below STEPS  -63.7% [-69.9, -58.5]    below corrected STEPS  -65.4% [-72.6, -59.6]
+flow+spread          6.03  below STEPS   -0.0% [-1.7, 1.5]       below corrected STEPS   -1.0% [-3.2, 0.7]
+steps                6.03  below STEPS    0.0% [0.0, 0.0]        below corrected STEPS   -1.0% [-1.8, -0.4]
+treesAll             5.64  below STEPS    6.5% [5.7, 7.4]        below corrected STEPS    5.5% [4.7, 6.2]
+treesNoGround        5.65  below STEPS    6.3% [5.6, 7.2]        below corrected STEPS    5.3% [4.5, 6.1]
+trees250             5.72  below STEPS    5.2% [4.4, 6.2]        below corrected STEPS    4.2% [3.5, 4.9]
+netAll               5.50  below STEPS    8.8% [7.3, 10.4]       below corrected STEPS    7.8% [6.2, 9.4]
+net250               5.78  below STEPS    4.2% [2.9, 5.5]        below corrected STEPS    3.2% [2.0, 4.3]
+netNoTurn            5.52  below STEPS    8.5% [6.9, 10.2]       below corrected STEPS    7.5% [5.8, 9.3]
+average              5.49  below STEPS    8.9% [7.8, 10.3]       below corrected STEPS    8.0% [6.7, 9.3]
+stacked              5.47  below STEPS    9.3% [7.8, 10.9]       below corrected STEPS    8.3% [6.8, 10.0]
+steps, corrected     5.97  below STEPS    1.0% [0.4, 1.8]        below corrected STEPS    0.0% [0.0, 0.0]
+
+head to head, rain, all squares: how much lower the first one's error is
+treesNoGround vs treesAll        -0.0% [-0.4, 0.3]
+trees250     vs treesAll        -2.0% [-2.5, -1.5]
+trees250     vs treesNoGround   -2.0% [-2.6, -1.3]
+netAll       vs treesAll         2.9% [2.2, 3.6]
+netAll       vs treesNoGround    2.9% [2.3, 3.6]
+netAll       vs trees250         4.8% [4.0, 5.7]
+net250       vs treesAll        -3.9% [-5.0, -2.8]
+net250       vs treesNoGround   -3.9% [-4.8, -2.9]
+net250       vs trees250        -1.9% [-3.0, -0.7]
+net250       vs netAll          -7.0% [-8.1, -6.0]
+netNoTurn    vs treesAll         2.4% [1.7, 3.1]
+netNoTurn    vs treesNoGround    2.5% [1.9, 3.1]
+netNoTurn    vs trees250         4.4% [3.6, 5.2]
+netNoTurn    vs netAll          -0.5% [-1.0, 0.1]
+netNoTurn    vs net250           6.1% [5.0, 7.2]
+average      vs treesAll         3.6% [3.1, 4.1]
+average      vs treesNoGround    3.6% [3.2, 4.1]
+average      vs trees250         5.5% [4.9, 6.1]
+average      vs netAll           0.7% [0.4, 1.1]
+average      vs net250           7.2% [6.3, 8.2]
+average      vs netNoTurn        1.2% [0.9, 1.5]
+stacked      vs treesAll         3.5% [2.9, 4.1]
+stacked      vs treesNoGround    3.5% [3.0, 4.1]
+stacked      vs trees250         5.4% [4.6, 6.2]
+stacked      vs netAll           0.6% [0.3, 0.9]
+stacked      vs net250           7.1% [6.2, 8.1]
+stacked      vs netNoTurn        1.1% [0.8, 1.4]
+stacked      vs average         -0.1% [-0.4, 0.2]
+
+error x1000 by minutes ahead, rain
+                       10     20     30     40     50     60     70     80     90    100    110    120
+still                50.4   64.6   72.5   78.2   82.2   85.3   87.8   89.9   91.2   92.7   94.1   95.1
+live                 36.1   45.9   53.9   60.6   65.7   69.8   73.3   76.0   78.2   80.1   81.8   83.1
+flow                 31.8   44.5   53.3   60.4   66.4   71.0   74.9   78.1   80.5   82.8   84.8   86.3
+flow+spread          23.0   30.2   35.4   39.5   42.9   45.6   48.0   49.5   50.4   51.9   53.3   53.9
+steps                24.0   30.2   34.4   38.5   41.5   43.4   45.3   46.8   47.7   48.8   49.8   50.5
+treesAll             20.8   27.2   31.5   35.0   37.9   39.9   41.8   43.2   44.3   45.4   46.5   47.3
+treesNoGround        20.8   27.2   31.6   35.1   37.9   39.9   41.7   43.2   44.3   45.4   46.5   47.3
+trees250             21.5   27.8   32.2   35.7   38.6   40.8   42.6   44.1   45.1   46.3   47.4   48.1
+netAll               20.4   26.5   30.5   34.0   36.9   38.8   40.6   41.9   42.9   44.1   45.2   45.9
+net250               22.0   28.1   32.4   36.2   39.3   41.5   43.5   45.1   46.3   47.6   48.9   49.6
+netNoTurn            20.7   26.7   30.8   34.2   37.0   38.9   40.7   42.1   43.1   44.3   45.4   46.2
+average              20.2   26.4   30.5   33.9   36.6   38.5   40.2   41.5   42.5   43.6   44.6   45.3
+stacked              20.2   26.4   30.5   33.9   36.7   38.5   40.2   41.6   42.6   43.8   44.9   45.8
+steps, corrected     23.6   29.9   34.2   38.3   41.2   43.2   45.1   46.6   47.5   48.6   49.6   50.3
+
+hit share (CSI), best cut at each time, rain
+still                0.49   0.39   0.33   0.30   0.27   0.25   0.24   0.22   0.21   0.20   0.19   0.18
+live                 0.59   0.51   0.44   0.39   0.35   0.32   0.29   0.26   0.24   0.23   0.21   0.19
+flow                 0.63   0.52   0.45   0.40   0.36   0.32   0.30   0.27   0.25   0.23   0.22   0.20
+flow+spread          0.64   0.55   0.49   0.44   0.40   0.37   0.34   0.32   0.30   0.29   0.27   0.26
+steps                0.64   0.55   0.50   0.45   0.41   0.38   0.36   0.33   0.31   0.30   0.28   0.26
+treesAll             0.67   0.58   0.52   0.48   0.44   0.41   0.39   0.37   0.35   0.33   0.31   0.30
+treesNoGround        0.67   0.58   0.52   0.48   0.44   0.41   0.39   0.37   0.35   0.33   0.31   0.30
+trees250             0.66   0.57   0.52   0.47   0.44   0.41   0.38   0.36   0.34   0.32   0.30   0.29
+netAll               0.67   0.59   0.54   0.49   0.45   0.43   0.40   0.38   0.36   0.34   0.33   0.31
+net250               0.66   0.57   0.52   0.47   0.43   0.40   0.37   0.35   0.33   0.31   0.29   0.28
+netNoTurn            0.67   0.59   0.53   0.49   0.45   0.43   0.40   0.38   0.36   0.34   0.33   0.31
+average              0.68   0.59   0.54   0.49   0.46   0.43   0.41   0.39   0.37   0.35   0.33   0.32
+stacked              0.68   0.59   0.54   0.49   0.46   0.43   0.41   0.39   0.37   0.35   0.33   0.32
+
+said -> happened at 60 min, rain
+steps              1->1 10->9 19->17 28->26 40->36 50->46 60->55 69->62 79->71 90->81 98->90
+treesAll           1->1 8->9 19->20 29->29 39->39 49->49 59->58 69->68 79->78 90->89 96->95
+treesNoGround      1->1 8->9 19->20 29->30 39->39 49->48 59->58 69->69 79->80 90->89 96->95
+trees250           1->1 8->10 19->22 29->31 39->40 49->50 59->58 69->67 80->75 90->86 96->94
+netAll             1->1 8->9 19->20 29->29 39->39 49->48 59->57 69->66 80->76 90->86 97->95
+net250             1->1 8->9 19->20 29->30 39->40 49->49 59->59 69->69 79->76 90->84 96->95
+netNoTurn          1->1 8->8 19->19 29->29 39->39 49->48 59->57 69->66 79->76 90->87 97->94
+average            1->1 8->9 19->20 29->30 39->40 49->49 59->59 69->68 79->79 90->89 96->96
+stacked            1->1 8->8 19->19 29->28 39->37 49->46 59->55 69->64 80->74 90->87 97->95
+
+by year, last model vs STEPS, rain
+2012 15 10.0%
+2013 9 8.3%
+2014 25 12.2%
+2015 26 13.0%
+2016 59 9.7%
+2017 51 11.2%
+2018 30 10.6%
+2019 30 13.0%
+2020 46 13.6%
+2023 4 6.0%
+2024 40 9.0%
+2025 80 11.5%
