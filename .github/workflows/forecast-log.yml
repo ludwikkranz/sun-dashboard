@@ -51,7 +51,7 @@ jobs:
         if: steps.due.outputs.yes
         continue-on-error: true
         with: { python-version: '3.12', cache: pip, cache-dependency-path: research/logger/requirements.txt }
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         if: steps.due.outputs.yes
         continue-on-error: true
         with: { path: keep, key: 'forecasts-${{ github.run_id }}', restore-keys: forecasts- } # forecasts waiting to be scored
@@ -78,13 +78,15 @@ jobs:
           git add research/logger/coverage.csv
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Forecast log: coverage so far' && git push
       - name: Book the next run
-        if: ${{ !cancelled() && steps.due.outputs.yes }}
-        # Not if one is already waiting, and not straight after a failure (a quick failure would loop): then the backup takes over.
+        if: ${{ !cancelled() }}
+        # Not if one is already waiting, and not straight after a failure or a run with nothing due (that would loop): then the backup takes over.
+        # A run that did wait its 50 minutes always books, also when a push saved a file meanwhile.
         run: |
           runs="repos/$GH_REPO/actions"
           waiting=$(for s in waiting queued pending; do gh api "$runs/workflows/forecast-log.yml/runs?status=$s" -q '.workflow_runs[].id'; done | grep -vcx "$GITHUB_RUN_ID" || true)
           age=$(( $(date +%s) - $(date -d "$(gh api "$runs/runs/$GITHUB_RUN_ID" -q .created_at)" +%s) ))
           echo "waiting: $waiting, this run started ${age}s ago, so far: $SO_FAR"
-          if [ "$waiting" = 0 ] && { [ "$SO_FAR" = success ] || [ $age -gt 2400 ]; }; then gh workflow run forecast-log.yml --ref main -f booked=true; fi
+          if [ "$waiting" = 0 ] && { [ "$SO_FAR$DUE" = success1 ] || [ $age -gt 2400 ]; }; then gh workflow run forecast-log.yml --ref main -f booked=true; fi
         env:
           SO_FAR: ${{ job.status }}
+          DUE: ${{ steps.due.outputs.yes }}
